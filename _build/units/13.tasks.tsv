@@ -1,0 +1,7 @@
+task	title	kind
+13/answers	Predict and Break it	answers
+13/d1-service-skeleton	Config, slog, graceful shutdown	drill
+13/d2-problems	Strict JSON, validation, RFC 9457	drill
+13/d3-auth	argon2id and JWT	drill
+13/d4-ratelimit	Per-client token buckets	drill
+13/p4-rest-api	Project 4: Production REST API	project

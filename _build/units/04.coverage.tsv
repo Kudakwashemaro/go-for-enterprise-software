@@ -1,0 +1,21 @@
+source	item	where
+GO7	Go Does OOP: Methods and Interfaces	04-methods-interfaces/NOTES.md#1-go-does-oop-methods-and-interfaces
+GO7	Composition and Embedding	04-methods-interfaces/NOTES.md#2-composition-and-embedding
+GO7	Interfaces in Detail	04-methods-interfaces/NOTES.md#3-interfaces-in-detail
+GO7	Designing with Interfaces: DI, Mocking and SOLID	04-methods-interfaces/NOTES.md#4-designing-with-interfaces-di-mocking-and-solid
+PDF	p109 Method declarations	04-methods-interfaces/NOTES.md#1-go-does-oop-methods-and-interfaces
+PDF	p110 Value receivers or pointer receivers	04-methods-interfaces/NOTES.md#1-go-does-oop-methods-and-interfaces
+PDF	p111 Calling pointer methods on values: addressability	04-methods-interfaces/NOTES.md#1-go-does-oop-methods-and-interfaces
+PDF	p112 Method sets	04-methods-interfaces/NOTES.md#1-go-does-oop-methods-and-interfaces
+PDF	p113 Embedding and promotion	04-methods-interfaces/NOTES.md#2-composition-and-embedding
+PDF	p115 Literal keys that name promoted fields (Go 1.27)	04-methods-interfaces/NOTES.md#2-composition-and-embedding
+PDF	p116 Method values and method expressions	04-methods-interfaces/NOTES.md#1-go-does-oop-methods-and-interfaces
+PDF	p117 Constructor functions	04-methods-interfaces/NOTES.md#1-go-does-oop-methods-and-interfaces
+PDF	p119 Interface types	04-methods-interfaces/NOTES.md#1-go-does-oop-methods-and-interfaces
+PDF	p120 Interface values	04-methods-interfaces/NOTES.md#3-interfaces-in-detail
+PDF	p122 Pointer receivers and interfaces	04-methods-interfaces/NOTES.md#3-interfaces-in-detail
+PDF	p123 Type assertions	04-methods-interfaces/NOTES.md#3-interfaces-in-detail
+PDF	p124 Type switches	04-methods-interfaces/NOTES.md#3-interfaces-in-detail
+PDF	p125 Embedding interfaces	04-methods-interfaces/NOTES.md#2-composition-and-embedding
+PDF	p126 Interfaces from the standard library	04-methods-interfaces/NOTES.md#3-interfaces-in-detail
+PDF	p129 A nil pointer inside an interface is not nil	04-methods-interfaces/NOTES.md#3-interfaces-in-detail

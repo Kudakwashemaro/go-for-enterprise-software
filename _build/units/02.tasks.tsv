@@ -1,0 +1,9 @@
+task	title	kind
+02/answers	Predict and Break it	answers
+02/d1-slice-tools	Slice operations by hand	drill
+02/d2-inventory	A stock keeper	drill
+02/d3-anagrams	Group anagrams	drill
+02/d4-json	Field tags at work	drill
+02/lab2-orders	Lab 2: Slices, Maps and Structs	lab
+02/hw1-logscan	HW 1: Text Processing	hw
+02/ex3-wordfreq	Exercise 3: Word Frequency	exercise

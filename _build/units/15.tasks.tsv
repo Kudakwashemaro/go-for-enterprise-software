@@ -1,0 +1,6 @@
+task	title	kind
+15/answers	Predict and Break it	answers
+15/d1-jetstream	A work queue with a dead-letter stream	drill
+15/d2-kafka-partitions	Keys, groups and commits	drill
+15/d3-resilience	Retries and sagas, tested	drill
+15/lab11-event-driven	Lab 11: Event-Driven Services	lab

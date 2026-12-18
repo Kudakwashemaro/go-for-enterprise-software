@@ -1,0 +1,6 @@
+source	item	where
+GO7	Distributed Systems and MapReduce	17-distributed-systems/NOTES.md#1-distributed-systems-and-mapreduce
+GO7	RPC and Threads in Go	17-distributed-systems/NOTES.md#2-rpc-and-threads-in-go
+GO7	GFS and Primary-Backup Replication	17-distributed-systems/NOTES.md#3-gfs-and-primary-backup-replication
+GO7	Raft	17-distributed-systems/NOTES.md#4-raft
+GO7	Linearizability, ZooKeeper, Transactions and Spanner	17-distributed-systems/NOTES.md#5-linearizability-zookeeper-transactions-and-spanner

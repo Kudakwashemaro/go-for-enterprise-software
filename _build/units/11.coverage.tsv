@@ -1,0 +1,5 @@
+source	item	where
+GO7	Networking with HTTP	11-networking-http/NOTES.md#1-networking-with-http
+GO7	TCP, UDP and Protocol Design	11-networking-http/NOTES.md#2-tcp-udp-and-protocol-design
+GO7	Writing HTTP Services: Routing, Middleware, Handlers	11-networking-http/NOTES.md#3-writing-http-services-routing-middleware-handlers
+GO7	Web Apps: Templates, WebSockets, CLIs	11-networking-http/NOTES.md#4-web-apps-templates-websockets-clis

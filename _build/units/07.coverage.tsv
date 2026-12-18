@@ -1,0 +1,17 @@
+source	item	where
+GO7	What is Concurrency?	07-concurrency-1/NOTES.md#1-what-is-concurrency
+GO7	CSP, Goroutines and Channels	07-concurrency-1/NOTES.md#2-csp-goroutines-and-channels
+GO7	Select	07-concurrency-1/NOTES.md#3-select
+GO7	Context	07-concurrency-1/NOTES.md#4-context
+GO7	Channels in Detail and Concurrency Patterns	07-concurrency-1/NOTES.md#5-channels-in-detail-and-concurrency-patterns
+GO7	Lab 6: Goroutines, Channels and Context	07-concurrency-1/README.md#lab6-search-goroutines-channels-and-context-go7-lab-6
+PDF	p151 Goroutines: the go statement	07-concurrency-1/NOTES.md#1-what-is-concurrency
+PDF	p152 Waiting for goroutines: sync.WaitGroup	07-concurrency-1/NOTES.md#2-csp-goroutines-and-channels
+PDF	p153 Channel types and make	07-concurrency-1/NOTES.md#2-csp-goroutines-and-channels
+PDF	p153 Sending and receiving	07-concurrency-1/NOTES.md#2-csp-goroutines-and-channels
+PDF	p156 Panics on closed and nil channels	07-concurrency-1/NOTES.md#5-channels-in-detail-and-concurrency-patterns
+PDF	p157 Directional channels and range	07-concurrency-1/NOTES.md#5-channels-in-detail-and-concurrency-patterns
+PDF	p158 Deadlock	07-concurrency-1/NOTES.md#5-channels-in-detail-and-concurrency-patterns
+PDF	p159 select: waiting on several channels	07-concurrency-1/NOTES.md#3-select
+PDF	p161 Patterns: generator, pipeline, fan-out, fan-in	07-concurrency-1/NOTES.md#5-channels-in-detail-and-concurrency-patterns
+PDF	p163 Stopping goroutines: done channels and context	07-concurrency-1/NOTES.md#4-context

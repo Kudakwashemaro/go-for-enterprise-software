@@ -1,0 +1,8 @@
+task	title	kind
+05/answers	Predict and Break it	answers
+05/d1-config	Errors with line numbers	drill
+05/d2-todo	A multi-package command-line tool	drill
+05/d3-init-order	Watch initialization happen	drill
+05/d4-run-pattern	Make deferred calls run	drill
+05/lab5-fx	Lab 5: Errors and Packages	lab
+05/ex8-bank	Exercise 8: Bank Package (part 1)	exercise

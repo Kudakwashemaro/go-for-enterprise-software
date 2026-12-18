@@ -1,0 +1,6 @@
+source	item	where
+GO7	Protocol Buffers and buf	14-grpc/NOTES.md#1-protocol-buffers-and-buf
+GO7	gRPC Services: Unary, Streaming, Interceptors, Deadlines	14-grpc/NOTES.md#2-grpc-services-unary-streaming-interceptors-deadlines
+GO7	gRPC-Gateway, REST Interop and API Versioning	14-grpc/NOTES.md#3-grpc-gateway-rest-interop-and-api-versioning
+GO7	Lab 10: gRPC	14-grpc/README.md#lab10-grpc-grpc-go7-lab-10
+GO7	HW 5: A gRPC Service	14-grpc/README.md#hw5-grpc-service-a-grpc-service-go7-hw-5

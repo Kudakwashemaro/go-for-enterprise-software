@@ -1,0 +1,11 @@
+task	title	kind
+04/answers	Predict and Break it	answers
+04/d1-library	A lending library	drill
+04/d2-geometry	Value types with methods	drill
+04/d3-embedding	Shared fields without inheritance	drill
+04/d4-notifier	One interface, several senders	drill
+04/d5-rot13	Implement io.Reader and io.Writer	drill
+04/d6-describe	Walk decoded JSON with a type switch	drill
+04/lab4-payments	Lab 4: Methods and Interfaces	lab
+04/ex5-shapes	Exercise 5: Shapes	exercise
+04/hw2-reminders	HW 2: Designing with Interfaces	hw

@@ -1,0 +1,182 @@
+/* km.sys brand for the course document (Chrome headless, A4).
+   Palette, type and motifs follow kudakwashem.is-a.dev: near-black #08090a, warm off-white,
+   accent #c44, ok #5f9e7f, IBM Plex Sans (light headlines) and IBM Plex Mono (tracked labels).
+   Reading pages are light for long-form reading; the cover and unit openers are dark. */
+
+@font-face { font-family: "Plex Sans"; font-weight: 300 600; src: url("../fonts/plex-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Plex Sans"; font-weight: 300 600; src: url("../fonts/plex-sans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Plex Mono"; font-weight: 400; src: url("../fonts/plex-mono-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Plex Mono"; font-weight: 400; src: url("../fonts/plex-mono-400-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Plex Mono"; font-weight: 500; src: url("../fonts/plex-mono-500-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Plex Mono"; font-weight: 500; src: url("../fonts/plex-mono-500-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root {
+  --bg: #08090a;            /* brand background, used as ink on light pages */
+  --fg: #ecebe9;
+  --fg-bright: #f6f5f3;
+  --fg-dim: #c9c6c1;
+  --fg-mid: #a9a6a1;
+  --fg-muted: #8d8a85;
+  --accent: #cc4444;
+  --ok: #5f9e7f;
+  --dark-line: rgba(255, 255, 255, 0.12);
+  --dark-line-2: rgba(255, 255, 255, 0.22);
+
+  --paper: #ffffff;
+  --ink: #161514;
+  --ink-2: #3a3835;
+  --muted: #5f5b56;          /* 6.6:1 on white: labels and secondary text */
+  --faint: #8d8a85;          /* decorative only */
+  --line: #e7e4e0;
+  --line-2: #d4d0ca;
+  --tint: #f6f5f3;
+
+  --sans: "Plex Sans", "IBM Plex Sans", "DejaVu Sans", "Noto Sans CJK SC", sans-serif;
+  --mono: "Plex Mono", "IBM Plex Mono", "DejaVu Sans Mono", "Noto Sans Mono CJK SC", monospace;
+}
+
+@page {
+  size: A4;
+  margin: 17mm 17mm 19mm 17mm;
+  @bottom-left { content: "KM.SYS \00B7  GO FOR ENTERPRISE SOFTWARE"; font: 500 6.6pt "Plex Mono", monospace; letter-spacing: 0.14em; color: #8d8a85; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 400 6.8pt "Plex Mono", monospace; letter-spacing: 0.08em; color: #8d8a85; }
+}
+@page dark { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+
+html { font: 400 9.5pt/1.56 var(--sans); color: var(--ink); background: var(--paper); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; }
+p, li { orphans: 3; widows: 3; }
+strong { font-weight: 600; }
+
+/* ---------- headings ---------- */
+h1, h2, h3, h4 { font-family: var(--sans); line-height: 1.2; break-after: avoid; color: var(--bg); }
+h1 { font-size: 25pt; font-weight: 300; letter-spacing: -0.025em; margin: 0 0 12pt; }
+h2 { position: relative; font-size: 14pt; font-weight: 400; letter-spacing: -0.012em; margin: 20pt 0 7pt; padding-top: 8pt; border-top: 1px solid var(--line); }
+h2::before { content: ""; position: absolute; left: 0; top: -1px; width: 22pt; height: 1.5pt; background: var(--accent); }
+h3 { font-size: 11pt; font-weight: 500; margin: 14pt 0 4pt; }
+h4 { font: 500 7.4pt var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 12pt 0 4pt; }
+h2.label-head { font: 500 7.6pt var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); padding-top: 7pt; margin: 18pt 0 8pt; }
+
+.eyebrow { display: block; font: 500 7.4pt var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin: 0 0 7pt; }
+.eyebrow::before { content: ""; display: block; width: 26pt; height: 1.5pt; background: var(--accent); margin-bottom: 9pt; }
+
+/* ---------- text ---------- */
+a { color: inherit; text-decoration: underline; text-decoration-color: rgba(204, 68, 68, 0.55); text-decoration-thickness: 0.6pt; text-underline-offset: 2pt; }
+blockquote { margin: 6pt 0 12pt; padding: 1pt 0 1pt 11pt; border-left: 2px solid var(--accent); color: var(--ink-2); font-weight: 300; font-size: 10.5pt; }
+blockquote p { margin: 3pt 0; }
+ul, ol { padding-left: 15pt; }
+li { margin: 1.5pt 0; }
+li::marker { color: var(--faint); }
+hr { border: 0; border-top: 1px solid var(--line); margin: 14pt 0; }
+.star { color: var(--accent); }
+
+li.task { list-style: none; position: relative; }
+li.task::before { content: ""; position: absolute; left: -13pt; top: 2.6pt; width: 6.5pt; height: 6.5pt; border: 0.8pt solid var(--muted); border-radius: 1.2pt; }
+
+/* ---------- code ---------- */
+code { font: 400 8.3pt var(--mono); background: var(--tint); border: 0.5pt solid var(--line); padding: 0 2.2pt; border-radius: 2pt; color: var(--ink); }
+pre { margin: 0; white-space: pre-wrap; word-break: break-word; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; color: inherit; }
+.hl { position: relative; display: inline-block; width: 100%; box-sizing: border-box; vertical-align: top; margin: 7pt 0 9pt; border-radius: 4pt; break-inside: avoid; font: 400 8pt/1.45 var(--mono); }
+.hl pre { padding: 8pt 10pt; }
+
+/* source code: dark terminal blocks, like the site */
+.hl:not(.lang-none) { background: var(--bg); color: var(--fg); border: 1px solid #1c1d20; }
+.hl:not(.lang-none)::before { position: absolute; top: 5pt; right: 8pt; font: 500 6.2pt var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg-muted); }
+.lang-go::before { content: "go"; }
+.lang-yaml::before { content: "yaml"; }
+.lang-sql::before { content: "sql"; }
+.lang-proto::before { content: "proto"; }
+.lang-json::before { content: "json"; }
+.lang-html::before { content: "html"; }
+.lang-dockerfile::before { content: "dockerfile"; }
+
+/* output, commands and trees: light, with the status-green rule */
+.hl.lang-none { background: var(--tint); color: var(--ink); border: 1px solid var(--line); border-left: 2px solid var(--ok); }
+p.label { break-after: avoid; margin: 8pt 0 -4pt; font: 500 6.8pt var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+
+/* syntax colours on the dark blocks: muted, with the brand red and green */
+.hl:not(.lang-none) .c, .hl:not(.lang-none) .c1, .hl:not(.lang-none) .cm, .hl:not(.lang-none) .cp, .hl:not(.lang-none) .cs { color: #8d8a85; font-style: italic; }
+.hl:not(.lang-none) .k, .hl:not(.lang-none) .kd, .hl:not(.lang-none) .kn, .hl:not(.lang-none) .kr, .hl:not(.lang-none) .kc, .hl:not(.lang-none) .kp { color: #e0706f; }
+.hl:not(.lang-none) .kt, .hl:not(.lang-none) .nb, .hl:not(.lang-none) .bp { color: #d9b38c; }
+.hl:not(.lang-none) .s, .hl:not(.lang-none) .s1, .hl:not(.lang-none) .s2, .hl:not(.lang-none) .sb, .hl:not(.lang-none) .sc, .hl:not(.lang-none) .se, .hl:not(.lang-none) .si, .hl:not(.lang-none) .sx, .hl:not(.lang-none) .sd, .hl:not(.lang-none) .ss { color: #8cc4a5; }
+.hl:not(.lang-none) .mi, .hl:not(.lang-none) .mf, .hl:not(.lang-none) .mh, .hl:not(.lang-none) .mo, .hl:not(.lang-none) .mb, .hl:not(.lang-none) .m, .hl:not(.lang-none) .il { color: #c9a4d6; }
+.hl:not(.lang-none) .nf, .hl:not(.lang-none) .fm { color: #f6f5f3; font-weight: 500; }
+.hl:not(.lang-none) .o, .hl:not(.lang-none) .ow, .hl:not(.lang-none) .p { color: #a9a6a1; }
+.hl:not(.lang-none) .nt, .hl:not(.lang-none) .na { color: #e0706f; }
+.hl:not(.lang-none) .err { color: inherit; background: none; border: 0; }
+
+/* ---------- tables ---------- */
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 11pt; font-size: 8.6pt; line-height: 1.42; }
+th, td { border: 0; border-bottom: 1px solid var(--line); padding: 3.4pt 6pt 3.4pt 0; vertical-align: top; text-align: left; }
+th { font: 500 6.6pt var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line-2); padding-bottom: 4pt; }
+tr { break-inside: avoid; }
+thead:not(:has(th:not(:empty))) { display: none; }
+td code { font-size: 7.8pt; }
+
+/* ---------- answers ---------- */
+details { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 5pt 0 3pt; margin: 10pt 0; }
+summary { list-style: none; font: 500 7pt var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin-bottom: 4pt; }
+summary::-webkit-details-marker { display: none; }
+
+/* ---------- sections ---------- */
+.contents, .about, .unit-notes, .unit-practice, .appendix-page { break-before: page; }
+.missing { color: var(--accent); font-style: italic; }
+
+/* ---------- dark pages: cover and unit openers ---------- */
+.dark-page { page: dark; break-before: page; position: relative; box-sizing: border-box; width: 210mm; height: 296.6mm; overflow: hidden;
+  background: var(--bg); color: var(--fg); padding: 0 22mm; }
+.dark-page a { text-decoration-color: rgba(204, 68, 68, 0.7); }
+.chrome { position: absolute; top: 0; left: 0; right: 0; height: 11mm; padding: 0 9mm; display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--dark-line); font: 400 6.8pt var(--mono); letter-spacing: 0.08em; color: var(--fg-muted); }
+.chrome .left, .chrome .right { display: flex; align-items: center; gap: 9pt; }
+.chrome .logo { width: 11pt; height: 11pt; }
+.chrome .brand { color: var(--fg); letter-spacing: 0.14em; }
+.chrome .sep { width: 1px; height: 8pt; background: var(--dark-line-2); }
+.chrome .ok { color: var(--ok); }
+.chrome .ok::before { content: "\25CF"; margin-right: 4pt; font-size: 6pt; vertical-align: 1pt; }
+.chrome .pill { border: 1px solid var(--dark-line-2); border-radius: 3pt; padding: 1pt 5pt; }
+.dark-foot { position: absolute; left: 22mm; right: 22mm; bottom: 12mm; display: flex; justify-content: space-between;
+  font: 400 6.8pt var(--mono); letter-spacing: 0.1em; color: var(--fg-muted); padding-top: 6pt; border-top: 1px solid var(--dark-line); }
+
+.cover .red-rule { position: absolute; top: 46mm; left: 22mm; width: 28mm; height: 1.6pt; background: var(--accent); }
+.cover .mark { position: absolute; top: 70mm; left: 22mm; width: 24mm; height: 24mm; }
+.cover .title { position: absolute; top: 106mm; left: 22mm; right: 22mm; }
+.cover h1 { color: var(--fg-bright); font-size: 40pt; font-weight: 300; letter-spacing: -0.035em; line-height: 1.04; margin: 0 0 14pt; border: 0; max-width: 150mm; }
+.cursor { display: inline-block; width: 2pt; height: 0.82em; background: var(--accent); margin-left: 5pt; vertical-align: -0.05em; }
+.cover .sub { font: 400 8.4pt var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--fg-muted); margin: 0 0 18pt; }
+.cover .lede { font-size: 12.5pt; font-weight: 300; line-height: 1.5; color: var(--fg-dim); max-width: 128mm; margin: 0; }
+.cover .map { position: absolute; left: 22mm; right: 22mm; bottom: 34mm; }
+.cover .map .head { display: flex; justify-content: space-between; font: 500 6.6pt var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--fg-muted);
+  padding-bottom: 5pt; border-bottom: 1px solid var(--dark-line); }
+.cover .map .row { display: flex; gap: 10pt; padding: 4pt 0; border-bottom: 1px solid var(--dark-line); font-size: 8.6pt; color: var(--fg-dim); }
+.cover .map .row .id { width: 40mm; flex-shrink: 0; font: 500 6.6pt var(--mono); letter-spacing: 0.14em; color: var(--fg-muted); padding-top: 1.5pt; }
+.cover .map .row .bar { margin-left: auto; width: 26mm; height: 1.2pt; background: var(--dark-line); margin-top: 5pt; position: relative; }
+.cover .map .row .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fg-mid); }
+
+.opener .ghost { position: absolute; right: 14mm; top: 24mm; font: 300 170pt/1 var(--sans); letter-spacing: -0.05em; color: #111214; }
+.opener .body { position: absolute; left: 22mm; right: 22mm; top: 92mm; }
+.opener .eyebrow { color: var(--accent); }
+.opener h1 { color: var(--fg-bright); font-size: 34pt; font-weight: 300; letter-spacing: -0.03em; line-height: 1.08; margin: 0 0 12pt; max-width: 150mm; }
+.opener blockquote { border: 0; padding: 0; margin: 0 0 18pt; color: var(--fg-dim); font-size: 12pt; font-weight: 300; line-height: 1.5; max-width: 140mm; }
+.opener table { font-size: 8.6pt; margin: 0; }
+.opener td { border-bottom: 1px solid var(--dark-line); color: var(--fg-dim); padding: 5pt 8pt 5pt 0; }
+.opener tr:first-child td { border-top: 1px solid var(--dark-line); }
+.opener td:first-child { width: 32mm; font: 500 6.6pt var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg-muted); padding-top: 6.4pt; }
+.opener td strong { font-weight: 500; }
+.opener code { background: rgba(255, 255, 255, 0.06); border-color: var(--dark-line); color: var(--fg); }
+
+/* ---------- contents ---------- */
+.contents .row { display: flex; align-items: baseline; gap: 10pt; padding: 5.2pt 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.contents .row:first-of-type { border-top: 1px solid var(--line-2); }
+.contents .id { width: 16mm; font: 500 6.8pt var(--mono); letter-spacing: 0.14em; color: var(--faint); }
+.contents .name { flex: 1; font-size: 11pt; font-weight: 400; }
+.contents .name a, .contents .links a { text-decoration: none; }
+.contents .links { font: 400 7pt var(--mono); letter-spacing: 0.08em; color: var(--muted); }
+.contents .links a + a::before { content: "\00B7"; margin: 0 5pt; color: var(--faint); }

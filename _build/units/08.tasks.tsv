@@ -1,0 +1,9 @@
+task	title	kind
+08/answers	Predict and Break it	answers
+08/d1-rate-limit	Limit concurrency and rate	drill
+08/d2-hit-counter	A counter safe for concurrent use	drill
+08/d3-race-hunt	Fix a racy server	drill
+08/d4-bank-transfer	Lock ordering under load	drill
+08/d5-errgroup	Fetch sizes, fail fast	drill
+08/ex7-workers	Exercise 7: Worker Pool	exercise
+08/p2-crawler-pipeline	Project 2: Concurrent Crawler and Log Pipeline	project

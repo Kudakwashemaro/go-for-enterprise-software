@@ -1,0 +1,13 @@
+source	item	where
+GO7	Concurrent File Processing (worker pools, waitgroups, rate limiting)	08-concurrency-2/NOTES.md#1-concurrent-file-processing-worker-pools-waitgroup-rate-limits
+GO7	Conventional Synchronization and the Memory Model	08-concurrency-2/NOTES.md#2-conventional-synchronization-and-the-memory-model
+GO7	Concurrency Gotchas and the Race Detector	08-concurrency-2/NOTES.md#3-concurrency-gotchas-and-the-race-detector
+GO7	Advanced Patterns: errgroup, Semaphores, the Scheduler	08-concurrency-2/NOTES.md#4-advanced-patterns-errgroup-semaphores-the-scheduler
+PDF	p152 Waiting for goroutines: sync.WaitGroup (wg.Go)	08-concurrency-2/NOTES.md#1-concurrent-file-processing-worker-pools-waitgroup-rate-limits
+PDF	p155 Happens before: what synchronisation guarantees	08-concurrency-2/NOTES.md#the-memory-model-happens-before
+PDF	p165 Data races and the race detector	08-concurrency-2/NOTES.md#3-concurrency-gotchas-and-the-race-detector
+PDF	p166 Two fixes: sync.Mutex and sync/atomic	08-concurrency-2/NOTES.md#2-conventional-synchronization-and-the-memory-model
+PDF	p167 sync.Once	08-concurrency-2/NOTES.md#2-conventional-synchronization-and-the-memory-model
+PDF	p167 Goroutine leaks	08-concurrency-2/NOTES.md#3-concurrency-gotchas-and-the-race-detector
+PDF	p209 Exercise 7: Worker Pool	08-concurrency-2/README.md#ex7-workers-worker-pool-crash-course-exercise-7
+PDF	p213 Exercise 8: Bank Package (Transfer, lock order)	08-concurrency-2/README.md#d4-bank-transfer-lock-ordering-under-load

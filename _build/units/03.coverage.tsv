@@ -1,0 +1,19 @@
+source	item	where
+GO7	Functions, Parameters and Defer	03-functions/NOTES.md#1-functions-parameters-and-defer
+GO7	Closures and Higher-Order Functions	03-functions/NOTES.md#2-closures-and-higher-order-functions
+GO7	Recursion and Tree Recursion in Go (recursive HTML tree walk)	03-functions/NOTES.md#3-recursion-and-tree-recursion
+GO7	Program Design: Hog in Go	03-functions/NOTES.md#4-program-design-hog-in-go
+PDF	p70 defer basics	03-functions/NOTES.md#1-functions-parameters-and-defer
+PDF	p71 Practice (defer order)	03-functions/README.md#1-predict--answersmd
+PDF	p87 Function declarations	03-functions/NOTES.md#1-functions-parameters-and-defer
+PDF	p88 Named results and the bare return	03-functions/NOTES.md#1-functions-parameters-and-defer
+PDF	p89 Variadic parameters	03-functions/NOTES.md#1-functions-parameters-and-defer
+PDF	p90 Functions as values	03-functions/NOTES.md#2-closures-and-higher-order-functions
+PDF	p91 Closures	03-functions/NOTES.md#2-closures-and-higher-order-functions
+PDF	p92 Recursion	03-functions/NOTES.md#3-recursion-and-tree-recursion
+PDF	p93 Arguments are passed by value	03-functions/NOTES.md#1-functions-parameters-and-defer
+PDF	p94 defer in depth	03-functions/NOTES.md#1-functions-parameters-and-defer
+PDF	p96 panic and run-time panics	03-functions/NOTES.md#1-functions-parameters-and-defer
+PDF	p98 recover	03-functions/NOTES.md#1-functions-parameters-and-defer
+PDF	p101 Practice	03-functions/README.md#1-predict--answersmd
+PDF	p197 Exercise 4: Safe Calculator	03-functions/README.md#ex4-calculator-safe-calculator-crash-course-exercise-4

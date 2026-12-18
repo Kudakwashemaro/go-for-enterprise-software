@@ -1,0 +1,8 @@
+task	title	kind
+18/answers	Predict and Break it	answers
+18/d1-astcheck	A linter with go/ast	drill
+18/d2-wasm-validate	One validator, three targets	drill
+18/d3-unsafe-or-not	Measure before you reach for unsafe	drill
+18/lab13-interpreter	Lab 13: An Interpreter in Go	lab
+18/capstone	Capstone: Microservice System	project
+18/final	Final (units 0-18)	exam

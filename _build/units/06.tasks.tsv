@@ -1,0 +1,9 @@
+task	title	kind
+06/answers	Predict and Break it	answers
+06/d1-wrap	Table tests, subtests, an example	drill
+06/d2-rle-fuzz	Let the fuzzer find your bug	drill
+06/d3-fakes	Checkout with fakes, not mocks	drill
+06/d4-golden	A report checked by golden files	drill
+06/d5-synctest	Retries in fake time	drill
+06/hw3-csvstats	HW 3: Testing in Depth	hw
+06/midterm	Midterm: units 0-6 take-home	exam

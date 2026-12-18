@@ -1,0 +1,7 @@
+source	item	where
+GO7	Anatomy of a Production Service: Config, slog, Graceful Shutdown	13-production-apis/NOTES.md#1-anatomy-of-a-production-service-config-slog-graceful-shutdown
+GO7	JSON APIs Done Right: Validation, Errors, Pagination	13-production-apis/NOTES.md#2-json-apis-done-right-validation-errors-pagination
+GO7	Centralized JSON error handling (RFC 9457)	13-production-apis/NOTES.md#2-json-apis-done-right-validation-errors-pagination
+GO7	Authentication and Authorization (JWT, argon2)	13-production-apis/NOTES.md#3-authentication-and-authorization
+GO7	Hardening: Rate Limits, Timeouts, CORS, OpenAPI	13-production-apis/NOTES.md#4-hardening-rate-limits-timeouts-cors-openapi
+GO7	Project 4: Production REST API	13-production-apis/README.md#p4-rest-api-production-rest-api-go7-project-4

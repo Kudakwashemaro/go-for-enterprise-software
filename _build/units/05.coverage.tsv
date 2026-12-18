@@ -1,0 +1,14 @@
+source	item	where
+GO7	Error Handling	05-errors-packages-modules/NOTES.md#1-error-handling
+GO7	Packages and Modules	05-errors-packages-modules/NOTES.md#2-packages-and-modules
+GO7	Building Programs and Project Layout	05-errors-packages-modules/NOTES.md#3-building-programs-and-project-layout
+PDF	p100 Errors are values (an introduction)	05-errors-packages-modules/NOTES.md#1-error-handling
+PDF	p130 Errors	05-errors-packages-modules/NOTES.md#1-error-handling
+PDF	p134 When to panic instead	05-errors-packages-modules/NOTES.md#1-error-handling
+PDF	p169 Packages and source files	05-errors-packages-modules/NOTES.md#2-packages-and-modules
+PDF	p171 Exported identifiers	05-errors-packages-modules/NOTES.md#2-packages-and-modules
+PDF	p172 Import declarations	05-errors-packages-modules/NOTES.md#2-packages-and-modules
+PDF	p174 Modules: go.mod, go get and go.sum	05-errors-packages-modules/NOTES.md#2-packages-and-modules
+PDF	p176 Package initialization	05-errors-packages-modules/NOTES.md#2-packages-and-modules
+PDF	p178 Program initialization	05-errors-packages-modules/NOTES.md#2-packages-and-modules
+PDF	p179 Program execution and os.Exit	05-errors-packages-modules/NOTES.md#3-building-programs-and-project-layout

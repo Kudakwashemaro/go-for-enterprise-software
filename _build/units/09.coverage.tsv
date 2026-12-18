@@ -1,0 +1,19 @@
+source	item	where
+GO7	Generics	09-generics-iterators-reflection/NOTES.md#1-generics
+GO7	Iterators: Range over Functions	09-generics-iterators-reflection/NOTES.md#2-iterators-range-over-functions
+GO7	Reflection	09-generics-iterators-reflection/NOTES.md#3-reflection
+GO7	Odds and Ends: embed, iota, init, build tags	09-generics-iterators-reflection/NOTES.md#4-odds-and-ends-embed-iota-init-build-tags-doc-comments
+PDF	p60 range over functions: iterators (a preview)	09-generics-iterators-reflection/NOTES.md#2-iterators-range-over-functions
+PDF	p136 Type parameters	09-generics-iterators-reflection/NOTES.md#1-generics
+PDF	p137 Constraints are interfaces: type sets	09-generics-iterators-reflection/NOTES.md#1-generics
+PDF	p139 any and comparable	09-generics-iterators-reflection/NOTES.md#1-generics
+PDF	p140 cmp.Ordered	09-generics-iterators-reflection/NOTES.md#1-generics
+PDF	p141 Instantiation	09-generics-iterators-reflection/NOTES.md#1-generics
+PDF	p142 Type inference	09-generics-iterators-reflection/NOTES.md#1-generics
+PDF	p143 Generic types	09-generics-iterators-reflection/NOTES.md#1-generics
+PDF	p145 Generic methods (Go 1.27)	09-generics-iterators-reflection/NOTES.md#1-generics
+PDF	p147 Self-referencing constraints (Go 1.26)	09-generics-iterators-reflection/NOTES.md#1-generics
+PDF	p148 Generics in the standard library: slices and maps	09-generics-iterators-reflection/NOTES.md#1-generics
+PDF	p149 When not to use generics	09-generics-iterators-reflection/NOTES.md#1-generics
+PDF	p180 Built-in functions: the complete list	09-generics-iterators-reflection/NOTES.md#4-odds-and-ends-embed-iota-init-build-tags-doc-comments
+PDF	p205 Exercise 6: Generic Collections	09-generics-iterators-reflection/README.md#ex6-collections-generic-collections-crash-course-exercise-6

@@ -1,0 +1,5 @@
+source	item	where
+GO7	Mechanical Sympathy	10-performance/NOTES.md#1-mechanical-sympathy
+GO7	Benchmarking	10-performance/NOTES.md#2-benchmarking
+GO7	Profiling, Tracing, Escape Analysis and the GC	10-performance/NOTES.md#3-profiling-tracing-escape-analysis-and-the-gc
+GO7	Static Analysis, Linting and Vulnerability Scanning	10-performance/NOTES.md#4-static-analysis-linting-and-vulnerability-scanning

@@ -1,0 +1,5 @@
+task	title	kind
+17/answers	Predict and Break it	answers
+17/d1-kv-at-most-once	A KV server that survives lost replies	drill
+17/d2-linearizable	A linearizability checker	drill
+17/p5-mapreduce-raft	Project 5: MapReduce and Raft	project

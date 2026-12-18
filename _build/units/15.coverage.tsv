@@ -1,0 +1,5 @@
+source	item	where
+GO7	Event-Driven Architecture and NATS JetStream	15-event-driven/NOTES.md#1-event-driven-architecture-and-nats-jetstream
+GO7	Kafka with franz-go: Partitions, Consumer Groups, Ordering	15-event-driven/NOTES.md#2-kafka-with-franz-go-partitions-consumer-groups-ordering
+GO7	Reliability: Outbox, Idempotency, Retries, Sagas	15-event-driven/NOTES.md#3-reliability-outbox-idempotency-retries-sagas
+GO7	Lab 11: Event-Driven Services	15-event-driven/README.md#lab11-event-driven-event-driven-services-go7-lab-11

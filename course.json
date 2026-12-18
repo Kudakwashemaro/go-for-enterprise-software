@@ -1,0 +1,368 @@
+{
+  "title": "Go for Enterprise Software",
+  "lede": "From a first program to production systems: the language in depth, then testing, concurrency, performance, services, data, gRPC, events, cloud-native delivery and distributed systems.",
+  "go": "1.27",
+  "edition": "2026.12",
+  "repo": "Kudakwashemaro/go-for-enterprise-software",
+  "branch": "main",
+  "guide": "README.md",
+  "videos": ".claude/reference/videos.tsv",
+  "taskCount": 130,
+  "downloads": [
+    {
+      "id": "course",
+      "title": "Course notes",
+      "description": "Every unit's notes and practice in one file, with a video index and a coverage map.",
+      "file": "go-for-enterprise-software.pdf",
+      "url": "https://github.com/Kudakwashemaro/go-for-enterprise-software/releases/latest/download/go-for-enterprise-software.pdf",
+      "pages": 324,
+      "size": "15.2 MB"
+    },
+    {
+      "id": "crash-course",
+      "title": "Go crash course",
+      "description": "The language, spec chapter by spec chapter. Units 0–9 cite its pages.",
+      "file": "go-crash-course.pdf",
+      "url": "https://github.com/Kudakwashemaro/go-for-enterprise-software/releases/latest/download/go-crash-course.pdf",
+      "pages": 228,
+      "size": "5.3 MB"
+    }
+  ],
+  "layers": [
+    {
+      "id": "core",
+      "name": "Core",
+      "span": "Units 0–5",
+      "summary": "Workflow, types, composite data, functions, interfaces, errors and packages.",
+      "units": [
+        "00",
+        "01",
+        "02",
+        "03",
+        "04",
+        "05"
+      ]
+    },
+    {
+      "id": "quality",
+      "name": "Quality",
+      "span": "Units 6–10",
+      "summary": "Testing, concurrency, generics, iterators and performance.",
+      "units": [
+        "06",
+        "07",
+        "08",
+        "09",
+        "10"
+      ]
+    },
+    {
+      "id": "services",
+      "name": "Services",
+      "span": "Units 11–15",
+      "summary": "HTTP, the data layer, production APIs, gRPC and events.",
+      "units": [
+        "11",
+        "12",
+        "13",
+        "14",
+        "15"
+      ]
+    },
+    {
+      "id": "systems",
+      "name": "Systems",
+      "span": "Units 16–18",
+      "summary": "Cloud-native delivery, distributed systems and the capstone.",
+      "units": [
+        "16",
+        "17",
+        "18"
+      ]
+    }
+  ],
+  "units": [
+    {
+      "id": "00",
+      "number": 0,
+      "folder": "00-workflow",
+      "title": "Workflow",
+      "layer": "core",
+      "outcome": "After this unit you can write, run, build, format, vet and test a small Go program, read what the compiler tells you, and work through this course's save → mark loop.",
+      "tasks": 4,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 2,
+        "lab": 1
+      }
+    },
+    {
+      "id": "01",
+      "number": 1,
+      "folder": "01-basics",
+      "title": "Basics",
+      "layer": "core",
+      "outcome": "After this unit you can declare and convert values of every basic type, use constants and `iota`, work with strings as bytes and runes, write every Go control structure without scope bugs, and read and write text from standard input, files and the command line.",
+      "tasks": 13,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 9,
+        "exercise": 2,
+        "lab": 1
+      }
+    },
+    {
+      "id": "02",
+      "number": 2,
+      "folder": "02-composite-data",
+      "title": "Composite Data",
+      "layer": "core",
+      "outcome": "After this unit you can choose between arrays, slices, maps and structs, predict when two values share memory, move data in and out of JSON, use pointers and nil without surprises, and search text with regular expressions.",
+      "tasks": 8,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 4,
+        "exercise": 1,
+        "hw": 1,
+        "lab": 1
+      }
+    },
+    {
+      "id": "03",
+      "number": 3,
+      "folder": "03-functions",
+      "title": "Functions",
+      "layer": "core",
+      "outcome": "After this unit you can write functions with several results and variadic parameters, predict exactly what a call copies, use `defer` for cleanup and error context, turn panics into errors at a boundary, build closures and higher-order functions, walk trees recursively, and design a small program around function values.",
+      "tasks": 8,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 4,
+        "exercise": 1,
+        "lab": 1,
+        "project": 1
+      }
+    },
+    {
+      "id": "04",
+      "number": 4,
+      "folder": "04-methods-interfaces",
+      "title": "Methods and Interfaces",
+      "layer": "core",
+      "outcome": "After this unit you can give your types methods, choose value or pointer receivers on purpose, build types by composition, and design small interfaces that make code easy to test.",
+      "tasks": 10,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 6,
+        "exercise": 1,
+        "hw": 1,
+        "lab": 1
+      }
+    },
+    {
+      "id": "05",
+      "number": 5,
+      "folder": "05-errors-packages-modules",
+      "title": "Errors, Packages and Modules",
+      "layer": "core",
+      "outcome": "After this unit you can design the errors your code returns (sentinel, typed, wrapped, joined), split a program into packages with a deliberate API, manage modules and workspaces, and build versioned binaries for any platform.",
+      "tasks": 7,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 4,
+        "exercise": 1,
+        "lab": 1
+      }
+    },
+    {
+      "id": "06",
+      "number": 6,
+      "folder": "06-testing",
+      "title": "Testing",
+      "layer": "quality",
+      "outcome": "After this unit you can test Go code the way teams do at work: tables of named cases, examples that double as docs, coverage you read rather than chase, fuzzing that finds the inputs you never thought of, fakes instead of mocks, golden files, tests of time that run in microseconds, and acceptance tests of the real binary.",
+      "tasks": 8,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 5,
+        "exam": 1,
+        "hw": 1
+      }
+    },
+    {
+      "id": "07",
+      "number": 7,
+      "folder": "07-concurrency-1",
+      "title": "Concurrency I",
+      "layer": "quality",
+      "outcome": "After this unit you can start goroutines and know how each one ends, pass values over channels, wait on several things at once with `select`, stop work with a `context.Context`, and build pipelines and worker pools that don't leak.",
+      "tasks": 6,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 4,
+        "lab": 1
+      }
+    },
+    {
+      "id": "08",
+      "number": 8,
+      "folder": "08-concurrency-2",
+      "title": "Concurrency II",
+      "layer": "quality",
+      "outcome": "After this unit you can run work in bounded parallel, protect shared state with the right `sync` tool, explain why a program is or isn't race-free, find races and leaks with the tools, and use `errgroup` and semaphores to write concurrent code that stops cleanly on the first error.",
+      "tasks": 8,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 5,
+        "exercise": 1,
+        "project": 1
+      }
+    },
+    {
+      "id": "09",
+      "number": 9,
+      "folder": "09-generics-iterators-reflection",
+      "title": "Generics, Iterators and Reflection",
+      "layer": "quality",
+      "outcome": "After this unit you can write generic functions, types and (Go 1.27) generic methods with the right constraint, write and combine iterators for `for range`, inspect and set values with `reflect` when nothing else will do, and use `go:embed`, `iota`, `init`, build tags and doc comments.",
+      "tasks": 9,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 6,
+        "exercise": 1,
+        "lab": 1
+      }
+    },
+    {
+      "id": "10",
+      "number": 10,
+      "folder": "10-performance",
+      "title": "Performance",
+      "layer": "quality",
+      "outcome": "After this unit you can measure Go code with benchmarks, find where the time and memory go with pprof, traces and escape analysis, tune the garbage collector, and keep a codebase clean with vet, staticcheck, golangci-lint and govulncheck.",
+      "tasks": 6,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 4,
+        "hw": 1
+      }
+    },
+    {
+      "id": "11",
+      "number": 11,
+      "folder": "11-networking-http",
+      "title": "Networking and HTTP",
+      "layer": "services",
+      "outcome": "After this unit you can call HTTP APIs safely, write TCP and UDP programs with a protocol you designed, build HTTP services with the standard router and middleware, and serve HTML templates, WebSockets and command-line tools.",
+      "tasks": 6,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 3,
+        "lab": 1,
+        "project": 1
+      }
+    },
+    {
+      "id": "12",
+      "number": 12,
+      "folder": "12-data-layer",
+      "title": "The Data Layer",
+      "layer": "services",
+      "outcome": "After this unit you can talk to PostgreSQL from Go with `database/sql` and pgx, generate type-safe queries with sqlc, version your schema with goose migrations, keep data correct with transactions, hide storage behind a repository, and put Redis in front of it as a cache.",
+      "tasks": 5,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 3,
+        "lab": 1
+      }
+    },
+    {
+      "id": "13",
+      "number": 13,
+      "folder": "13-production-apis",
+      "title": "Production APIs",
+      "layer": "services",
+      "outcome": "After this unit you can turn a working HTTP handler into a service you'd run in production. That means config, structured logs, clean shutdown, validated input, standard error bodies, stable pagination, real authentication, and limits on what any one client can cost you.",
+      "tasks": 6,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 4,
+        "project": 1
+      }
+    },
+    {
+      "id": "14",
+      "number": 14,
+      "folder": "14-grpc",
+      "title": "gRPC",
+      "layer": "services",
+      "outcome": "After this unit you can describe an API in Protocol Buffers, generate Go code with buf, write a gRPC server and client (unary and streaming, with interceptors and deadlines), expose the same service as REST through gRPC-Gateway, and change the API without breaking the clients you already have.",
+      "tasks": 4,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 1,
+        "hw": 1,
+        "lab": 1
+      }
+    },
+    {
+      "id": "15",
+      "number": 15,
+      "folder": "15-event-driven",
+      "title": "Event-Driven Systems",
+      "layer": "services",
+      "outcome": "After this unit you can connect services through events instead of direct calls, using NATS JetStream or Kafka from Go. You can also make that safe when things fail: no lost events, no events for writes that never happened, no double charges, and a way to undo work that spans services.",
+      "tasks": 5,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 3,
+        "lab": 1
+      }
+    },
+    {
+      "id": "16",
+      "number": 16,
+      "folder": "16-cloud-native",
+      "title": "Cloud-Native Go",
+      "layer": "systems",
+      "outcome": "After this unit you can package a Go service as a small, non-root container, run it on Kubernetes with probes and config, see it through metrics and traces, ship it from CI, give it a CLI, and write a controller that keeps a cluster in the state you want.",
+      "tasks": 6,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 3,
+        "hw": 1,
+        "lab": 1
+      }
+    },
+    {
+      "id": "17",
+      "number": 17,
+      "folder": "17-distributed-systems",
+      "title": "Distributed Systems",
+      "layer": "systems",
+      "outcome": "After this unit you can explain how real systems stay correct when machines crash and networks lose messages (MapReduce, GFS, primary-backup, Raft, ZooKeeper, two-phase commit, Spanner), and you can build MapReduce and Raft in Go with tests that inject the failures.",
+      "tasks": 4,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 2,
+        "project": 1
+      }
+    },
+    {
+      "id": "18",
+      "number": 18,
+      "folder": "18-special-topics-capstone",
+      "title": "Special Topics and Capstone",
+      "layer": "systems",
+      "outcome": "After this unit you can build a small interpreter (lexer, Pratt parser, evaluator), know when and how to step outside Go's safety (unsafe, cgo) and outside the OS (WebAssembly), read what the runtime tells you, and design a microservice system that ties units 11–16 together.",
+      "tasks": 7,
+      "taskKinds": {
+        "answers": 1,
+        "drill": 3,
+        "exam": 1,
+        "lab": 1,
+        "project": 1
+      }
+    }
+  ]
+}

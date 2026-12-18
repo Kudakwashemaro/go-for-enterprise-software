@@ -1,0 +1,9 @@
+task	title	kind
+03/answers	Predict and Break it	answers
+03/d1-stats	Summary statistics	drill
+03/d2-middleware	Wrapping functions	drill
+03/d3-memo	Recursion and memoising	drill
+03/d4-safe-run	Turn panics into errors	drill
+03/lab3-outline	Lab 3: Functions, Closures and Recursion	lab
+03/ex4-calculator	Exercise 4: Safe Calculator	exercise
+03/p1-hog	Project 1: Hog in Go	project

@@ -1,0 +1,7 @@
+task	title	kind
+11/answers	Predict and Break it	answers
+11/d1-comics	An xkcd index	drill
+11/d2-chat	A TCP chat server	drill
+11/d3-live-counter	Templates and WebSockets together	drill
+11/lab8-http-services	Lab 8: HTTP Services (a link shortener)	lab
+11/p3-bitcask	Project 3: Bitcask Key-Value Store	project

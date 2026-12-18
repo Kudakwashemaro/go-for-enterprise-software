@@ -1,0 +1,623 @@
+GO 7
+Go for Enterprise Software: from first program to production systems                                                                                   Go
+GO7 · Self-paced
+
+
+
+
+Announcements
+
+
+        Day 1       Welcome to GO7! Start with Course Info, then do Lab 0. Lecture videos play from videos/; run ../sync.sh if any are missing.
+
+GO7 Go for Enterprise Software                                                         Home      Course Info   Schedule   Resources     Textbook   Playground
+
+Calendar
+
+ UNIT      DAY         LECTURE TOPIC                         READING           LAB                      HOMEWORK              PROJECT                EXAM
+
+            Day 1      Workflow                               LGWT: Install    Lab 0: Workflow and
+                       Why Go? Course Overview                   Go            Go Basics
+                       and the Toolchain                       LGWT: Hello,     Due Day 2
+                        MH-00 Why Go?                            World
+                        MH-01 Hello world
+                        fCC full beginner course, Units 1–
+  0                     5 (optional)
+                        code01.go      note01
+
+            Day 2      A First Real Program                    How to Write
+                        MH-02 Simple Example                    Go Code
+                        Pike: Go Proverbs     code02           Tour: Basics
+                                                                (run `tour`)
+                        note02
+
+   1        Day 3      Basics                                LGWT: Integers
+                       Basic Types, Constants and              GbE: values
+                       Operators
+                                                              GbE: variables
+                        MH-03 Basic Types
+                        code03.go      note03
+                                                              GbE: constants
+                                                                  Blog:
+                                                                Constants
+                                                              Go 101: Basic
+                                                                 types
+
+            Day 3      Strings, Bytes and Runes               Blog: Strings,
+                        MH-04 Strings       code04.go         bytes, runes
+                        note04                                 GbE: strings
+                                                                and runes
+
+            Day 4      Control Flow and                           LGWT:        Lab 1: Types, Strings
+                       Declarations                              Iteration     and Control
+                        MH-06 Control & Declarations             GbE: for       Due Day 5
+
+                        code05.go      note05                  GbE: if else
+                                                               GbE: switch
+                                                                  Blog:
+                                                               Declaration
+                                                                 syntax
+UNIT   DAY      LECTURE TOPIC                      READING              LAB                   HOMEWORK      PROJECT   EXAM
+
+       Day 5    Formatted and File I/O                GbE: string
+                 MH-07 Formatted & File I/O           formatting
+                 code06.go     note06                GbE: reading
+                                                        files
+                                                     GbE: writing
+                                                        files
+                                                    GbE: line filters
+
+       Day 6    Composite Data                      LGWT: Arrays
+                Arrays, Slices and Maps               and slices
+                 MH-05 Arrays, Slices, Maps          LGWT: Maps
+                 code07.go     note07               Blog: Maps in
+                                                       action
+
+       Day 7    Slices in Detail                     Blog: Slices
+                 MH-10 Slices in Detail   code08        intro
+                 note08                              Blog: Arrays,
+                                                      slices and
+                                                        append
+                                                    100 Mistakes:
+                                                      data types
+                                                    Go 101: Arrays,
+                                                     slices, maps
+
+ 2     Day 7    Structs, Struct Tags and             GbE: structs       Lab 2: Slices, Maps
+                JSON                                                    and Structs
+                                                       GbE: json
+                 MH-12 Structs & JSON                                    Due Day 9
+                                                      Blog: JSON
+                 code09.go     note09                   and Go
+
+       Day 8    Value vs Reference                      LGWT:
+                Semantics, Pointers and nil          Pointers and
+                 MH-14 Reference & Value                errors
+                 Semantics                          GbE: pointers
+                 Campoy: Understanding nil
+                 code10.go     note10
+
+       Day 9    Regular Expressions and              GbE: regular                             HW 1: Text
+                Text Search                          expressions                              Processing
+                 MH-13 Regular Expressions             GbE: text                               Due Day 11
+                 code11     note11                    templates
+
+ 3     Day 10   Functions                           GbE: functions
+                Functions, Parameters and            GbE: variadic
+                Defer                                 functions
+                 MH-08 Functions & Defer
+                                                      GbE: defer
+                 code12.go     note12
+                                                     Blog: Defer,
+                                                    panic, recover
+
+       Day 10   Closures and Higher-Order           GbE: closures       Lab 3: Functions,
+                Functions                                               Closures and
+                                                      Codewalk:         Recursion
+                 MH-09 Closures      code13.go        First-class
+                                                      functions          Due Day 12
+                 note13
+
+       Day 11   Recursion and Tree                  GbE: recursion
+                Recursion in Go
+                 MH-11 Homework #2: recursive
+                 HTML tree walk
+                 code14     note14
+UNIT   DAY      LECTURE TOPIC                       READING            LAB                  HOMEWORK               PROJECT                EXAM
+
+       Day 12   Program Design: Hog in Go             Effective Go                                                 Project 1: Hog in Go
+                 Pike: Simplicity is Complicated                                                                    Due Day 15
+                 code15     note15
+
+       Day 13   Methods and Interfaces               LGWT: Structs,
+                Go Does OOP: Methods and                methods,
+                Interfaces                             interfaces
+                 MH-17 Go does OOP                   GbE: methods
+                 MH-18 Methods & Interfaces          GbE: interfaces
+                 code16.go     note16
+
+       Day 14   Composition and Embedding              GbE: struct
+                 MH-19 Composition                     embedding
+                 code17.go     note17                 Effective Go:
+                                                       Embedding
+ 4
+       Day 15   Interfaces in Detail                     Go 101:       Lab 4: Methods and
+                 MH-20 Interfaces in Detail            Interfaces      Interfaces
+                                                      Effective Go:     Due Day 16
+                 code18.go     note18
+                                                       Interfaces
+
+       Day 16   Designing with Interfaces:              LGWT:                               HW 2: Designing with
+                DI, Mocking and SOLID                 Dependency                            Interfaces
+                 Cheney: SOLID Go Design               injection                             Due Day 18
+                 MH-21 Homework #4: a web                LGWT:
+                 server built with methods              Mocking
+                 code19     note19
+
+       Day 17   Errors, Packages, Modules           Blog: Errors are
+                Error Handling                          values
+                 MH-32 Error Handling                Blog: Working
+                 Cheney: Handle errors gracefully     with errors
+                 Sulaiman: Handling Go errors          Blog: Error
+                                                        handling
+                 code20     note20
+                                                      LGWT: Error
+                                                        types
+
+       Day 18   Packages and Modules                 Blog: Using Go
+                 MH-40 Go Modules        code21         modules
+ 5                                                   Blog: Package
+                 note21
+                                                        names
+                                                     Module layout
+                                                       Tutorial:
+                                                      Workspaces
+
+       Day 19   Building Programs and                    Blog:         Lab 5: Errors and
+                Project Layout                       Organizing Go     Packages
+                 MH-41 Building Go Programs              code           Due Day 20
+                 Zien: Structuring Go apps            Code Review
+                                                       Comments
+                 code22     note22
+
+ 6     Day 20   Testing                              Blog: Subtests
+                Testing                              Blog: Testable
+                 MH-38 Testing       code23            examples
+                 note23                                 LGWT:
+                                                       Property-
+                                                      based tests
+
+       Day 21   Coverage, Fuzzing and                 Blog: Cover                           HW 3: Testing in
+                Property Tests                           story                              Depth
+                 MH-39 Code Coverage                    Tutorial:                            Due Day 23
+
+                 Hockman: Fuzz testing                  Fuzzing
+UNIT   DAY      LECTURE TOPIC                    READING            LAB                  HOMEWORK   PROJECT   EXAM
+                 code24    note24
+
+       Day 22   Advanced Testing: Fakes,              LGWT:
+                Golden Files, Helpers                Working
+                 Hashimoto: Advanced testing      without mocks
+                 code25    note25                   LGWT: TDD
+                                                   anti-patterns
+                                                  LGWT: Time
+                                                  with synctest
+                                                     LGWT:
+                                                   Acceptance
+                                                      tests
+
+       Day 23   Midterm Review                        100 Go
+                 note26                           Mistakes (skim
+                                                       1–50)
+
+       Day 24   Midterm Exam                                                                                  Midterm
+                                                                                                              (Units
+                                                                                                              0–6)
+
+       Day 25   Concurrency I                          Blog:
+                What is Concurrency?              Concurrency is
+                 MH-22 What is Concurrency?       not parallelism
+                 Pike: Concurrency is not
+                 Parallelism
+                 code28.go      note28
+
+       Day 25   CSP, Goroutines and                  LGWT:
+                Channels                           Concurrency
+                 MH-23 CSP, Goroutines,                GbE:
+                 Channels                           goroutines
+                 Joshi: Understanding Channels    GbE: channels
+                 code29.go      note29
+                                                   Blog: Share
+                                                   memory by
+                                                 communicating
+                                                     Go 101:
+ 7                                                  Channels
+
+       Day 26   Select                            LGWT: Select
+                 MH-24 Select     code30.go        GbE: select
+                 note30                           GbE: timeouts
+
+       Day 27   Context                           Blog: Context     Lab 6: Goroutines,
+                 MH-25 Context      code31
+                                                                    Channels and
+                                                  LGWT: Context     Context
+                 note31
+                                                                     Due Day 28
+
+       Day 28   Channels in Detail and            Blog: Pipelines
+                Concurrency Patterns                    and
+                 MH-26 Channels in Detail          cancellation
+                 Pike: Go Concurrency Patterns        Blog:
+                                                    Advanced
+                 code32    note32                  concurrency
+                                                     patterns
+
+ 8     Day 29   Concurrency II                     GbE: worker
+                Concurrent File Processing           pools
+                 MH-27 Concurrent File                GbE:
+                 Processing                        waitgroups
+                 code33    note33                   GbE: rate
+                                                     limiting
+UNIT   DAY      LECTURE TOPIC                     READING            LAB                HOMEWORK   PROJECT                 EXAM
+
+       Day 30   Conventional                        LGWT: Sync
+                Synchronization and the              The Go
+                Memory Model                       Memory Model
+                 MH-28 Conventional
+                 Synchronization                     Go 101:
+                                                   Memory order
+                 code34     note34
+                                                   GbE: mutexes
+                                                    GbE: atomic
+                                                     counters
+
+       Day 31   Concurrency Gotchas and              Blog: Race
+                the Race Detector                     detector
+                 MH-30 Concurrency Gotchas           Blog: Loop
+                 MH-29 Homework #5: race              variable
+                 detector on the HW #4 server        semantics
+                 code35.go      note35             100 Mistakes:
+                                                    concurrency
+                                                   100 Mistakes:
+                                                       when
+                                                   concurrency is
+                                                      slower
+
+       Day 32   Advanced Patterns:                 pkg: errgroup                                   Project 2: Concurrent
+                errgroup, Semaphores, the                                                          Crawler and Log
+                                                       pkg:                                        Pipeline
+                Scheduler                           semaphore
+                 Ajmani: Advanced Concurrency                                                       Due Day 36
+                 Patterns
+                 Mills: Rethinking Classical
+                 Patterns
+                 Joshi: The Scheduler Saga
+                 code36     note36
+
+       Day 33   Generics, Iterators,                Blog: Intro to
+                Reflection                            generics
+                Generics                           Blog: When to
+                 MH-42 Parametric                  use generics
+                 Polymorphism
+                                                       LGWT:
+                 Griesemer & Taylor: Generics!        Generics
+                 code37.go      note37                Tutorial:
+                                                      Generics
+                                                     Go 101: Go
+                                                    Generics 101
+
+       Day 34   Iterators: Range over               Blog: Range
+                Functions                          over function
+ 9               Taylor: Range over function           types
+                 types                             LGWT: Slices
+                 code38.go      note38             with generics
+
+       Day 34   Reflection                         Blog: Laws of
+                 MH-33 Reflection     code39         reflection
+                 note39                               LGWT:
+                                                     Reflection
+
+       Day 35   Odds and Ends: embed, iota,         GbE: embed       Lab 7: Generics,
+                init, build tags                     directive       Iterators and
+                                                                     Reflection
+                 MH-31 Odds & Ends       code40     GbE: enums
+                                                                      Due Day 36
+                 note40                               Go doc
+                                                     comments
+UNIT   DAY      LECTURE TOPIC                        READING             LAB                    HOMEWORK            PROJECT              EXAM
+
+       Day 36   Performance                           100 Mistakes:
+                Mechanical Sympathy                   optimizations
+                 MH-34 Mechanical Sympathy            100 Mistakes:
+                 code41    note41                      false sharing
+
+       Day 37   Benchmarking                              LGWT:
+                 MH-35 Benchmarking        code42     Benchmarking
+                                                        (Iteration)
+                 note42
+
+       Day 37   Profiling, Tracing, Escape            Blog: Profiling                           HW 4: Performance
+10              Analysis and the GC                   Go programs                                Due Day 40
+                 MH-36 Profiling                       Diagnostics
+                 Cheney: Three profiling                 GC guide
+                 techniques
+                                                      Profile-guided
+                 Kennedy: Escape analysis
+                                                       optimization
+                 code43    note43
+
+       Day 38   Static Analysis, Linting and             Tutorial:
+                Vulnerability Scanning                 govulncheck
+                 MH-37 Static Analysis     code44      Security best
+                 note44                                  practices
+
+       Day 39   Networking and HTTP                    LGWT: HTTP
+                Networking with HTTP                     server
+                 MH-15 Networking with HTTP           LGWT: JSON,
+                 MH-16 Homework #3: xkcd                routing,
+                 fetcher (HTTP client + JSON)          embedding
+                 code45    note45                        GbE: http
+                                                          server
+                                                      GbE: http client
+
+       Day 40   TCP, UDP and Protocol                    pkg: net
+                Design                                LGWT: IO and
+                 McHugh: Go for the network             sorting
+                 programmer
+                 code46    note46
+11
+       Day 41   Writing HTTP Services:                 Blog: Routing     Lab 8: HTTP Services
+                Routing, Middleware,                  enhancements        Due Day 42
+                Handlers                                   (1.22)
+                 Ryer: How I write HTTP services       LGWT: HTTP
+                 code47    note47                        handlers
+                                                         revisited
+
+       Day 42   Web Apps: Templates,                   LGWT: HTML                                                   Project 3: Bitcask
+                WebSockets, CLIs                        templates                                                   Key-Value Store
+                 Go HTML templates                       LGWT:                                                       Due Day 46
+
+                 Go WebSocket tutorial     code48      WebSockets
+                 note48                                  LGWT:
+                                                      Command line
+
+12     Day 43   The Data Layer                           Tutorial:
+                database/sql Fundamentals                Database
+                 Schwartz: Database apps with             access
+                 database/sql                            go.dev:
+                 code49    note49                       Accessing
+                                                        databases
+
+       Day 44   Postgres with pgx, sqlc and            pkg: pgx v5
+                Migrations                              sqlc docs
+                 Postgres with pgx   Intro to sqlc
+                                                       goose docs
+                 code50    note50
+UNIT   DAY      LECTURE TOPIC                        READING           LAB                HOMEWORK       PROJECT                 EXAM
+
+       Day 45   Transactions, Repositories            go-redis guide   Lab 9: Databases
+                and Caching with Redis                                  Due Day 46
+                 Database transactions in Go
+                 Redis with Go: caching,
+                 pipelines, pool
+                 code51     note51
+
+       Day 46   Production APIs                            Blog:
+                Anatomy of a Production                 Structured
+                Service: Config, slog,                 logging with
+                Graceful Shutdown                          slog
+                 Amsterdam: slog                       GbE: signals
+                 Graceful shutdown in Go
+                 Patan: Production-ready Go
+                 service in 30 min
+                 code52     note52
+
+       Day 47   JSON APIs Done Right:                   RFC 9457
+                Validation, Errors, Pagination           Problem
+                 Ryer: Building APIs (2015)               Details
+13               Centralized JSON error handling
+                 in Go APIs
+                 code53     note53
+
+       Day 48   Authentication and                       OWASP:
+                Authorization                         Authentication
+                 JWT auth in Go REST APIs              pkg: argon2
+                 code54     note54
+
+       Day 49   Hardening: Rate Limits,                 pkg: rate                                        Project 4: Production
+                Timeouts, CORS, OpenAPI                                                                  REST API
+                                                         net/http
+                 API rate limiting in Go              timeouts guide                                      Due Day 55
+
+                 Rate limiter design: token bucket
+                 code55     note55
+
+       Day 50   gRPC                                   protobuf Go
+                Protocol Buffers and buf                 tutorial
+                 Carrion: Protocol Buffers with         buf docs
+                 buf
+                 code56     note56
+
+       Day 51   gRPC Services: Unary,                   gRPC Go        Lab 10: gRPC
+                Streaming, Interceptors,                 basics         Due Day 52
+                Deadlines
+14
+                 Shreve: gRPC from tutorial to
+                 production
+                 code57     note57
+
+       Day 52   gRPC-Gateway, REST                    grpc-gateway                        HW 5: A gRPC
+                Interop and API Versioning                docs                            Service
+                 Brandhorst: REST for the gRPC                                             Due Day 55
+                 curious
+                 code58     note58
+
+15     Day 53   Event-Driven Systems                      NATS
+                Event-Driven Architecture               JetStream
+                and NATS JetStream                        docs
+                 Using NATS and JetStream in Go
+                 Embedded NATS server in a Go
+                 app
+                 JetStream streams and retention
+                 code59     note59
+UNIT   DAY      LECTURE TOPIC                      READING            LAB                    HOMEWORK           PROJECT                EXAM
+
+       Day 54   Kafka with franz-go:                   franz-go
+                Partitions, Consumer
+                Groups, Ordering
+                 Kafka with Go: partitions,
+                 consumer groups, commits
+                 Kafka with Go (uses Sarama)
+                 code60     note60
+
+       Day 55   Reliability: Outbox,                Transactional     Lab 11: Event-Driven
+                Idempotency, Retries, Sagas            outbox         Services
+                 Outbox pattern in Go     code61     Saga pattern      Due Day 56
+
+                 note61
+
+       Day 56   Cloud-Native Go                       Docker Go
+                Containers: Multi-stage                 guide
+                Builds, Distroless, Compose
+                 Dockerfile for Go
+                 Rice: Containers from scratch
+                 code62     note62
+
+       Day 57   Kubernetes for Go Services           Kubernetes
+                 What is Kubernetes (15 min)           basics
+                 Kubernetes crash course                Probes
+                 Liveness and readiness probes
+                 code63     note63
+
+       Day 58   Observability:                      OTel Go getting
+16              OpenTelemetry and                      started
+                Prometheus                          Prometheus Go
+                 Ferreira: OpenTelemetry for Go         guide
+                 Reeves: Instrumenting Go
+                 code64     note64
+
+       Day 58   CI/CD, Releases and CLIs             golangci-lint    Lab 12: Containers,
+                with Cobra                                            Observability and CI
+                                                        cobra
+                 Cobra CLI tutorial     code65                         Due Day 59
+
+                 note65
+
+       Day 59   Extending Kubernetes:                   The                                  HW 6: Kubernetes
+                Writing an Operator                  Kubebuilder                             Tooling
+                 Nova: Kubernetes operators             Book                                  Due Day 61
+
+                 code66     note66
+
+17     Day 60   Distributed Systems                     6.5840                                                  Project 5: MapReduce
+                Distributed Systems and                schedule                                                 and Raft
+                MapReduce                            MapReduce                                                   Due Day 66
+                 MIT L1 Introduction     code67        paper
+                 note67
+
+       Day 61   RPC and Threads in Go                pkg: net/rpc
+                 MIT L2 RPC and Threads
+                 code68     note68
+
+       Day 62   GFS and Primary-Backup                GFS paper
+                Replication
+                 MIT L3 GFS
+                 MIT L4 Primary-Backup
+                 code69     note69
+UNIT   DAY        LECTURE TOPIC                          READING            LAB                         HOMEWORK              PROJECT                   EXAM
+
+       Day 63     Raft                                     Raft paper
+                    MIT L5 Go, Threads, Raft               (extended)
+                    MIT L6 Raft (1)    MIT L7 Raft (2)         Raft
+                                                           visualisation
+                    code70     note70
+
+       Day 65     Linearizability, ZooKeeper,
+                  Transactions and Spanner
+                    MIT L8 ZooKeeper
+                    MIT L12 Distributed Transactions
+                    MIT L13 Spanner      code71
+                    note71
+
+       Day 66     Special Topics and
+                  Capstone
+                  Interpreters in Go: Lexing
+                    Pike: Lexical Scanning in Go
+                    code72     note72
+
+       Day 67     Interpreters in Go: Parsing                               Lab 13: An Interpreter
+                  and Evaluation                                            in Go
+                    Ball: Extending Monkey in Go                             Due Day 68
+                    (lexer & parser)
+                    Ball: Building an interpreter
+                    (interview)
+                    code73     note73
+
+       Day 68     unsafe, cgo, WebAssembly                 pkg: unsafe
+                  and the Runtime                           Go wiki:
+                    unsafe.Pointer in Go                  WebAssembly
+                    Valsorda: cgo, safely taming the
+                    beast
+ 18
+                    Brandhorst: Get going with
+                    WebAssembly
+                    code74     note74
+
+       Day 69     Capstone: Designing a                                                                                       Capstone:
+                  Microservice System                                                                                         Microservice System
+                    Zień: How to structure your                                                                                Due Day 75
+                    microservices
+                    Laszczak: Rethinking DDD in Go
+                    code75     note75
+
+       Day 70     Final Review and Parting
+                  Thoughts
+                    MH-43 Parting Thoughts
+                    note76
+
+       Day 71     Final Exam                                                                                                                            Final
+                                                                                                                                                        (Units
+                                                                                                                                                        0–18)
+
+
+
+Resources
+
+
+ Learn Go with Tests                    TEXTBOOK          Go by Example                      TEXTBOOK          Go 101                               TEXTBOOK
+
+ The main textbook (MIT licence): learn Go by             Short, annotated example programs for every          Deep coverage of the language's details and
+ test-driven development, from Hello World to a           language feature and much of the standard            gotchas (static snapshot; run `go101 -nob` for
+ full application.                                        library.                                             the live local server).
+Go documentation (offline)            REFERENCE     100 Go Mistakes                    REFERENCE     MIT 6.5840 Distributed
+                                                                                                                                        REFERENCE
+Effective Go, the spec, the memory model,           A catalogue of common Go mistakes and how        Systems
+tutorials, Code Review Comments and the key         to avoid them, organised by topic.               Lecture notes, papers and lab specs for Unit 17
+Go blog posts.                                                                                       (the labs are written in Go).
+
+
+
+Tour of Go (offline)                        TOOL    Go Playground                            TOOL    Standard library docs              REFERENCE
+
+Run `tour` in a terminal, then open this link to    Run and share small Go programs in the           Package documentation for the standard
+work through the interactive tour.                  browser.                                         library. `go doc ` works offline.
+
+
+
+Debugging Guide                             GUIDE   Style Guide                              GUIDE   Editor Setup                             GUIDE
+
+Reading compiler errors, panics and stack           gofmt, naming, comments, package design and      Setting up VS Code (or Neovim) with gopls,
+traces; Delve; the race detector.                   the conventions used in every GO7 assignment.    format-on-save, and debugging.
+
+
+
+Testing Guide                               GUIDE
+
+How GO7 autograding works and how to read
+go test output.
+
+
+
+
+                                                         GO7 · built on the CS7 course engine
+

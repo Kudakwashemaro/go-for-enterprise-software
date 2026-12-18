@@ -1,0 +1,10 @@
+task	title	kind
+09/answers	Predict and Break it	answers
+09/d1-numbers	Constraints with ~	drill
+09/d2-ttl-cache	A generic cache with expiry	drill
+09/d3-optional	A Go 1.27 generic method	drill
+09/d4-iterators	Iterator adapters	drill
+09/d5-validate	Struct tags with reflection	drill
+09/d6-buildinfo	Embed, iota, build tags, doc comments	drill
+09/ex6-collections	Exercise 6: Generic Collections	exercise
+09/lab7-csvtable	Lab 7: Generics, Iterators and Reflection	lab

@@ -1,0 +1,7 @@
+task	title	kind
+16/answers	Predict and Break it	answers
+16/d1-health-svc	A service that shuts down properly	drill
+16/d2-red-metrics	RED metrics middleware	drill
+16/d3-hctl	A Cobra CLI with tests	drill
+16/lab12-ship	Lab 12: Containers, Observability and CI	lab
+16/hw6-k8s-tooling	HW 6: Kubernetes Tooling	hw

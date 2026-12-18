@@ -1,0 +1,14 @@
+task	title	kind
+01/answers	Predict and Break it	answers
+01/d1-log-levels	Filter a log by level	drill
+01/d2-permissions	Unix permission bits	drill
+01/d3-temperature	Types that don't mix	drill
+01/d4-money	Money in cents	drill
+01/d5-text-stats	Bytes, runes and letters	drill
+01/d6-calendar	Print a month	drill
+01/d7-shadow-bug	Fix a real bug	drill
+01/d8-receipt	A shop receipt	drill
+01/d9-wc	Count lines and words in files	drill
+01/lab1-checkdigits	Lab 1: Types, Strings and Control	lab
+01/ex1-grades	Exercise 1: Grades	exercise
+01/ex2-units	Exercise 2: Units	exercise

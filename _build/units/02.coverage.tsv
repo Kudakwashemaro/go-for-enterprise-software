@@ -1,0 +1,33 @@
+source	item	where
+GO7	Composite Data: Arrays, Slices and Maps	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+GO7	Slices in Detail	02-composite-data/NOTES.md#2-slices-in-detail
+GO7	Structs, Struct Tags and JSON	02-composite-data/NOTES.md#3-structs-struct-tags-and-json
+GO7	Value vs Reference Semantics, Pointers and nil	02-composite-data/NOTES.md#4-value-vs-reference-semantics-pointers-and-nil
+GO7	Regular Expressions and Text Search	02-composite-data/NOTES.md#5-regular-expressions-and-text-search
+GO7	Text templates (GbE reading)	02-composite-data/NOTES.md#5-regular-expressions-and-text-search
+PDF	p72 Arrays are values	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+PDF	p73 Slices: a window onto an array	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+PDF	p74 Sharing the backing array	02-composite-data/NOTES.md#2-slices-in-detail
+PDF	p75 append and growth	02-composite-data/NOTES.md#2-slices-in-detail
+PDF	p76 copy	02-composite-data/NOTES.md#2-slices-in-detail
+PDF	p77 nil slices and empty slices	02-composite-data/NOTES.md#2-slices-in-detail
+PDF	p78 Two-dimensional slices	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+PDF	p78 Strings, []byte and []rune	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+PDF	p79 Building strings: strings.Builder	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+PDF	p80 Maps	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+PDF	p81 Maps of slices	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+PDF	p82 Structs and arrays as keys	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+PDF	p82 Writing to a nil map panics	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+PDF	p83 Composite literals with elided types	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+PDF	p84 The slices and maps packages	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+PDF	p85 The collection built-ins at a glance	02-composite-data/NOTES.md#1-arrays-slices-and-maps
+PDF	p86 Practice	02-composite-data/README.md#1-predict--answersmd
+PDF	p102 Struct types	02-composite-data/NOTES.md#3-structs-struct-tags-and-json
+PDF	p103 Comparing structs	02-composite-data/NOTES.md#3-structs-struct-tags-and-json
+PDF	p104 Anonymous structs	02-composite-data/NOTES.md#3-structs-struct-tags-and-json
+PDF	p104 Field tags	02-composite-data/NOTES.md#3-structs-struct-tags-and-json
+PDF	p105 Pointers	02-composite-data/NOTES.md#4-value-vs-reference-semantics-pointers-and-nil
+PDF	p107 Pointers to structs	02-composite-data/NOTES.md#4-value-vs-reference-semantics-pointers-and-nil
+PDF	p107 nil pointers	02-composite-data/NOTES.md#4-value-vs-reference-semantics-pointers-and-nil
+PDF	p108 new(T) and new(expr)	02-composite-data/NOTES.md#4-value-vs-reference-semantics-pointers-and-nil
+PDF	p194 Exercise 3: Word Frequency	02-composite-data/README.md#ex3-wordfreq-word-frequency-crash-course-exercise-3

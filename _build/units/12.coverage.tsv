@@ -1,0 +1,4 @@
+source	item	where
+GO7	database/sql Fundamentals	12-data-layer/NOTES.md#1-databasesql-fundamentals
+GO7	Postgres with pgx, sqlc and Migrations	12-data-layer/NOTES.md#2-postgres-with-pgx-sqlc-and-migrations
+GO7	Transactions, Repositories and Caching with Redis	12-data-layer/NOTES.md#3-transactions-repositories-and-caching-with-redis

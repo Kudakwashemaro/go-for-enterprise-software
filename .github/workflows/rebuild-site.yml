@@ -1,0 +1,41 @@
+# Rebuilds kudakwashem.is-a.dev when the course content changes. The site reads
+# course.json, the unit notes and the video list from this repository at build
+# time, so a Netlify build is all it takes to publish an edit.
+#
+# Setup: in Netlify, Site configuration > Build & deploy > Build hooks, add a
+# hook and copy its URL. Save it here as the repository secret
+# NETLIFY_BUILD_HOOK (Settings > Secrets and variables > Actions).
+name: Rebuild the course pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - course.json
+      - README.md
+      - "[0-9][0-9]-*/NOTES.md"
+      - "[0-9][0-9]-*/README.md"
+      - .claude/reference/videos.tsv
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger a Netlify build
+        env:
+          BUILD_HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+        run: |
+          if [ -z "$BUILD_HOOK" ]; then
+            echo "::warning::NETLIFY_BUILD_HOOK is not set, so the site was not rebuilt."
+            exit 0
+          fi
+          # The site downloads exactly this commit (Netlify passes the body
+          # to the build as INCOMING_HOOK_BODY), so it never renders a stale copy.
+          curl --fail --silent --show-error --max-time 30 -X POST \
+            -H "Content-Type: application/json" \
+            -d "{\"ref\":\"$GITHUB_SHA\"}" \
+            "$BUILD_HOOK?trigger_title=course+content+updated"

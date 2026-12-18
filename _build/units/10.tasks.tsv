@@ -1,0 +1,7 @@
+task	title	kind
+10/answers	Predict and Break it	answers
+10/d1-struct-layout	Padding	drill
+10/d2-cache-lines	Measure the hardware	drill
+10/d3-escape	Allocations you can see	drill
+10/d4-lint-sweep	Five tools, one file	drill
+10/hw4-performance	HW 4: Performance	hw

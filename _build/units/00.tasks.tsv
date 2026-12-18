@@ -1,0 +1,5 @@
+task	title	kind
+00/answers	Predict and Break it	answers
+00/d1-env-report	A machine report	drill
+00/d2-greet	Arguments and errors	drill
+00/lab0-workflow	Lab 0: Workflow and Go Basics	lab

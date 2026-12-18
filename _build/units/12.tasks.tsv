@@ -1,0 +1,6 @@
+task	title	kind
+12/answers	Predict and Break it	answers
+12/d1-notes-sql	database/sql by hand	drill
+12/d2-migrate-sqlc	goose and sqlc	drill
+12/d3-cache-aside	Redis in front of something slow	drill
+12/lab9-databases	Lab 9: Databases (an inventory data layer)	lab

@@ -1,0 +1,6 @@
+source	item	where
+GO7	Cloud-Native Go Containers: Multi-stage Builds, Distroless, Compose	16-cloud-native/NOTES.md#1-containers-multi-stage-builds-distroless-compose
+GO7	Kubernetes for Go Services	16-cloud-native/NOTES.md#2-kubernetes-for-go-services
+GO7	Observability: OpenTelemetry and Prometheus	16-cloud-native/NOTES.md#3-observability-opentelemetry-and-prometheus
+GO7	CI/CD, Releases and CLIs with Cobra	16-cloud-native/NOTES.md#4-cicd-releases-and-clis-with-cobra
+GO7	Extending Kubernetes: Writing an Operator	16-cloud-native/NOTES.md#5-extending-kubernetes-writing-an-operator

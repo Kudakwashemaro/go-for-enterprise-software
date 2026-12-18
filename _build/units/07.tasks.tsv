@@ -1,0 +1,7 @@
+task	title	kind
+07/answers	Predict and Break it	answers
+07/d1-fetch-all	Bounded parallel work	drill
+07/d2-pipeline	Cancellable stages	drill
+07/d3-first-response	The fastest of several replicas	drill
+07/d4-watchdog	A for-select loop tested in fake time	drill
+07/lab6-search	Lab 6: Goroutines, Channels and Context	lab

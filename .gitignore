@@ -1,0 +1,30 @@
+# This repository publishes the course, not a learner's work. Everything is
+# ignored except the course files listed below, so task folders, answers.md,
+# PROGRESS.md and playground/ stay out of git. In a fork where you want to keep
+# your work, delete the unit-folder rules further down.
+/*
+!/.gitignore
+!/.github/
+!/.claude/
+!/_build/
+!/crash-course/
+!/[0-9][0-9]-*/
+!/README.md
+!/CLAUDE.md
+!/LICENSE
+!/LICENSE-NOTES.md
+!/course.json
+!/go.mod
+
+# Inside a unit folder, only the notes and the practice page are course files.
+/[0-9][0-9]-*/*
+!/[0-9][0-9]-*/NOTES.md
+!/[0-9][0-9]-*/README.md
+
+# Build output, drafts and local settings. The PDFs are attached to GitHub
+# releases instead of being committed (see _build/release.sh).
+/_build/out/
+/_build/old-workbook/
+__pycache__/
+/.claude/settings.local.json
+*.pdf

@@ -1,0 +1,271 @@
+# Unit 5 · Errors, Packages and Modules: practice
+
+> Notes: [NOTES.md](NOTES.md) · Examples: `crash-course/examples/08-interfaces/` (errors-basics, custom-error, wrap-is-as, errors-join, must-panic), `crash-course/examples/11-packages/`
+
+In this workbook the module is `practice`, so a package in `05-errors-packages-modules/d2-todo/todo/`
+is imported as `practice/05-errors-packages-modules/d2-todo/todo`. Run every command from the workbook
+root, except in Lab 5, which is its own pair of modules.
+
+## 1. Predict → `answers.md`
+
+- **PDF 3–4:** p. 135 (the typed-nil error; `%w` versus `%v`).
+- **PDF 1, 2 and 4:** pp. 184–185 (initialization order, exported names, `log.Fatal` and `defer`).
+- **P1.**
+  ```go
+  err := fmt.Errorf("a: %w", fmt.Errorf("b: %w", io.EOF))
+  fmt.Println(errors.Is(err, io.EOF), err)
+  ```
+- **P2.** Package `main` imports package `p`, whose `init()` prints `p`. `main` has `var v = say("v")` (where `say` prints its argument), an `init()` that prints `i`, and a `main()` that prints `m`. In what order are the four letters printed?
+- **P3.** `fmt.Println(errors.Join(nil, nil) == nil)`, then `fmt.Println(errors.Join(errors.New("x"), nil))`
+- **P4.** `var ErrA = errors.New("a")` at package level. What does `errors.Is(errors.New("a"), ErrA)` return?
+- **P5.** `defer fmt.Println("bye"); os.Exit(0)`: what is printed?
+
+## 2. Break it → `_break/<name>/...`
+
+| Name | Make this happen |
+|------|------------------|
+| `import-cycle` | Two packages, `_break/import-cycle/a` and `b`, that import each other |
+| `unexported` | Use a lower-case field or function of another package |
+| `internal-import` | Import `practice/05-errors-packages-modules/d2-todo/internal/store` from `05-errors-packages-modules/_break/internal-import` (after d2 exists) |
+| `init-cycle` | `var a = b` and `var b = a` at package level |
+| `wrap-non-error` | `fmt.Errorf("load: %w", "file missing")`: paste what `go vet` says and what the program prints |
+| `exit-skips-defer` | `defer` a print, then `log.Fatal`: paste the output and exit status |
+
+## 3. Build (marked)
+
+### d1-config: errors with line numbers
+
+Folder: `05-errors-packages-modules/d1-config/`
+
+Parse `key = value` lines from an `io.Reader` into a `map[string]string`. Skip blank lines and lines
+starting with `#`. A value may contain `=`, so split on the first one only (`strings.Cut`).
+
+```go
+type ParseError struct {
+	Line int
+	Text string
+	Err  error // one of ErrMissingEquals, ErrEmptyKey, ErrDuplicateKey
+}
+```
+
+Return every bad line at once, as `*ParseError` values joined with `errors.Join`.
+
+```
+$ printf 'host = db.local\n# comment\nport 5432\n = x\nhost = other\n' \
+    | go run ./05-errors-packages-modules/d1-config
+line 3: "port 5432": missing '='
+line 4: " = x": empty key
+line 5: "host = other": duplicate key
+```
+
+**Done when:**
+- [ ] The output matches the sample, and the exit status is 1 when there are errors.
+- [ ] `*ParseError` has `Error()` and `Unwrap()`. `errors.Is(err, ErrEmptyKey)` and `errors.AsType[*ParseError]` both work on the joined error (tested).
+- [ ] A valid config prints its keys sorted, one `key=value` per line.
+- [ ] Success returns a literal `nil`, never a nil `*ParseError`.
+
+**Explain** (comment at the top of main.go): Why does `errors.Is(err, ErrEmptyKey)` find the sentinel when `err` is a joined error holding `*ParseError` values?
+
+### d2-todo: a multi-package command-line tool
+
+Folder: `05-errors-packages-modules/d2-todo/`
+
+```
+05-errors-packages-modules/d2-todo/
+├── cmd/todo/main.go          package main: main() only calls run()
+├── todo/todo.go              package todo: Task, List, errors (knows nothing about files)
+├── todo/todo_test.go
+├── internal/store/store.go   package store: Load(path) and Save(path, list) as JSON
+└── internal/store/store_test.go
+```
+
+```
+$ go run ./05-errors-packages-modules/d2-todo/cmd/todo -file /tmp/todo.json add "buy milk"
+added 1: buy milk
+$ go run ./05-errors-packages-modules/d2-todo/cmd/todo -file /tmp/todo.json add "call bank"
+added 2: call bank
+$ go run ./05-errors-packages-modules/d2-todo/cmd/todo -file /tmp/todo.json done 1
+done 1: buy milk
+$ go run ./05-errors-packages-modules/d2-todo/cmd/todo -file /tmp/todo.json list
+[x] 1 buy milk
+[ ] 2 call bank
+```
+
+**Done when:**
+- [ ] `todo.List` keeps its tasks in unexported fields. Other packages change them only through methods (`Add`, `Done`, and `Tasks`, which returns a copy).
+- [ ] `todo` exports the sentinel errors `ErrNotFound`, `ErrEmptyText` and `ErrAlreadyDone`, and `cmd/todo` reports them with `errors.Is`.
+- [ ] IDs never repeat, even after a restart (the next ID is saved too).
+- [ ] `main` is a few lines: `if err := run(os.Args[1:], os.Stdout); err != nil { ...; os.Exit(1) }`.
+- [ ] Tests for `todo`, and for `store` using `t.TempDir()`. `go vet ./05-errors-packages-modules/d2-todo/...` is clean.
+- [ ] Each package has a doc comment, and `go doc ./05-errors-packages-modules/d2-todo/todo` shows it.
+
+**Explain:** Why put `store` under `internal/`, and what error do you get when another unit's folder tries to import it?
+
+### d3-init-order: watch initialization happen
+
+Folder: `05-errors-packages-modules/d3-init-order/`, with sub-packages `alpha/` and `beta/`.
+
+`beta` imports `alpha`, and `main` imports `beta`. Each package has package-level variables whose
+initializers print, and an `init()` that prints. The `main` package has two files, each with an `init()`,
+and a dependency chain `var x = y * 2; var y = z + 1; var z = say(1)`.
+
+**Done when:**
+- [ ] Before running it, you write the order you expect as a comment in `main.go`, then add the real output and any differences.
+- [ ] The output shows `alpha` before `beta` before `main`, variables before `init()`, and the `init()` of both of `main`'s files.
+
+**Explain:** List the rules that decided the order you saw.
+
+### d4-run-pattern: make deferred calls run
+
+Folder: `05-errors-packages-modules/d4-run-pattern/`
+
+Start from this file-copy program. Its deferred `Close` calls never run when `log.Fatal` fires:
+
+```go
+func main() {
+	if len(os.Args) != 3 {
+		log.Fatal("usage: copy SRC DST")
+	}
+	src, err := os.Open(os.Args[1])
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer src.Close()
+	dst, err := os.Create(os.Args[2])
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer dst.Close()
+	n, err := io.Copy(dst, src)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("copied %d bytes\n", n)
+}
+```
+
+Rewrite it as `run(args []string, stdout io.Writer) error` plus a `main` of about five lines.
+
+**Done when:**
+- [ ] `run` returns errors with context (`fmt.Errorf("open source: %w", err)`) and never exits.
+- [ ] The error from `dst.Close()` is checked, using a named result and a deferred function, because a write can fail at close.
+- [ ] Tests call `run` with `t.TempDir()` files and a `bytes.Buffer`: success, a missing source (`errors.Is(err, fs.ErrNotExist)`), and a destination in a folder that doesn't exist.
+
+**Explain:** Why doesn't `defer src.Close()` run after `log.Fatal`?
+
+### lab5-fx: Errors and Packages (GO7 Lab 5)
+
+Folder: `05-errors-packages-modules/lab5-fx/`: two modules joined by a workspace.
+
+```
+lab5-fx/
+├── go.work                    go work init ./rates ./fx
+├── rates.txt                  sample data (below)
+├── rates/                     module example.com/rates
+│   ├── go.mod
+│   ├── rates.go               package rates: Parse, Table, Convert, Codes
+│   ├── errors.go              ErrNoRates, ErrBadFormat, ErrBadRate, *ParseError, *UnknownCurrencyError
+│   └── rates_test.go
+└── fx/                        module example.com/fx
+    ├── go.mod
+    ├── cmd/fx/main.go         var version = "dev"; main maps errors to exit codes
+    └── internal/cli/
+        ├── cli.go             Run(args []string, out io.Writer, version string) error; ErrUsage
+        └── cli_test.go
+```
+
+Because these are separate modules, run their checks **inside `lab5-fx/`**:
+`go vet ./rates/... ./fx/...`, `go test ./rates/... ./fx/...`, `staticcheck ./rates/... ./fx/...`.
+The marker does the same.
+
+**Package `rates`:**
+- `Parse(r io.Reader) (*Table, error)` reads lines of the form `CODE RATE` (the rate per 1 unit of the base currency). It skips blank lines and `#` comments.
+- A code is exactly three letters A–Z. A line with the wrong shape is `ErrBadFormat` (message `want CODE RATE`), and a rate that isn't a positive number is `ErrBadRate` (`rate must be a positive number`).
+- Every bad line becomes a `*ParseError{Line, Text, Err}` with `Unwrap`, and all of them come back together through `errors.Join`. A file with no rates at all gives `ErrNoRates`.
+- `(*Table).Convert(cents int64, from, to string) (int64, error)` rounds to the nearest cent. An unknown code gives a `*UnknownCurrencyError{Code}`, whose message is `unknown currency "XYZ"`.
+- `Codes()` returns the codes sorted.
+
+**Command `fx`:** `fx [-rates FILE] [-version] AMOUNT FROM TO`. `-rates` defaults to `rates.txt`, `AMOUNT`
+has at most two decimals, and codes are case-insensitive. Usage errors wrap `cli.ErrUsage` and exit
+with status 2. Every other error exits with status 1. All errors go to stderr, prefixed `fx: `. When
+conversion fails with an unknown currency, `cli` uses `errors.AsType[*rates.UnknownCurrencyError]` to
+add the known codes.
+
+`rates.txt`:
+```
+# rates per 1 USD
+USD 1
+ZAR 18.25
+EUR 0.92
+ZWG 26.9
+```
+
+```
+$ cd 05-errors-packages-modules/lab5-fx
+$ go run ./fx/cmd/fx 100 USD ZAR
+100.00 USD = 1825.00 ZAR
+$ go run ./fx/cmd/fx 50 eur ZAR
+50.00 EUR = 991.85 ZAR
+$ go run ./fx/cmd/fx 1000 ZAR ZWG
+1000.00 ZAR = 1473.97 ZWG
+$ go run ./fx/cmd/fx 5 USD XYZ
+fx: convert: unknown currency "XYZ" (known: EUR USD ZAR ZWG)              (status 1)
+$ go run ./fx/cmd/fx 1.234 USD ZAR
+fx: bad amount "1.234": at most 2 decimals                               (status 1)
+$ go run ./fx/cmd/fx 5 USD
+fx: usage: fx [-rates FILE] [-version] AMOUNT FROM TO                    (status 2)
+$ printf 'USD 1\nZAR eighteen\nEURO 0.92\nJPY\n' > /tmp/bad.txt
+$ go run ./fx/cmd/fx -rates /tmp/bad.txt 1 USD ZAR
+fx: rates /tmp/bad.txt:
+line 2: "ZAR eighteen": rate must be a positive number
+line 3: "EURO 0.92": want CODE RATE
+line 4: "JPY": want CODE RATE                                            (status 1)
+$ go build -o /tmp/fx -ldflags "-X main.version=v0.1.0" ./fx/cmd/fx && /tmp/fx -version
+fx v0.1.0 (go1.27.1)
+```
+
+(Without `-ldflags`, `-version` prints `fx dev (go1.27.1)`. Exit statuses show with the built binary and `echo $?`.)
+
+**Done when:**
+- [ ] The outputs and exit statuses match the samples.
+- [ ] `go.work` lists both modules. `fx/go.mod` has no `replace` line, and `GOWORK=off go build ./cmd/fx` (inside `fx/`) fails with "no required module provides package example.com/rates". Paste that message into `answers.md`.
+- [ ] `rates` uses all three error kinds: sentinels (`Is`), a typed error with `Unwrap` (`As`/`AsType`), and `errors.Join` for every bad line.
+- [ ] `cli` lives under `fx/internal/`. `cmd/fx/main.go` only wires up and maps `errors.Is(err, cli.ErrUsage)` to status 2.
+- [ ] Tests: `rates` (good file, each bad-line kind, `errors.Is` through the joined error, `AsType` for the unknown currency, rounding) and `cli` (`Run` with a temp rates file and a `bytes.Buffer`, including the usage error).
+- [ ] The version comes from `-ldflags -X`, and the Go version from `runtime.Version()` or `debug.ReadBuildInfo`.
+- [ ] `gofmt -l .`, vet and staticcheck are clean on both modules.
+
+**Explain:** `cli` checks `errors.AsType[*rates.UnknownCurrencyError]` but `errors.Is(err, cli.ErrUsage)`.
+Why a typed error in one place and a sentinel in the other?
+
+### ex8-bank: Bank Package (crash-course Exercise 8, part 1)
+
+Folder: `05-errors-packages-modules/ex8-bank/` · Task: PDF p. 213. Its import path here is
+`practice/05-errors-packages-modules/ex8-bank/bank` (the PDF says `gocrash/...`).
+
+```
+05-errors-packages-modules/ex8-bank/
+├── bank/bank.go
+├── bank/transfer.go
+├── bank/bank_test.go          package bank_test: uses only the exported API
+└── cmd/demo/main.go
+```
+
+This unit builds the package API and its errors. The concurrency half (a mutex in each account, a
+global lock order, 1000 concurrent transfers, `go test -race`) comes back in unit 8.
+
+**Done when:**
+- [ ] `Account` has unexported owner and balance (`int64` cents). `New(owner, opening)` returns `(*Account, error)` and rejects a negative opening balance.
+- [ ] `Deposit` and `Withdraw` return wrapped `ErrInvalidAmount` and `ErrInsufficientFunds` with details (who, how much, what balance), found by `errors.Is`.
+- [ ] `*Account` implements `fmt.Stringer` as `Alice: 125.50`.
+- [ ] `Transfer(from, to, amount)` returns `ErrSameAccount` for a transfer to itself, and a failed transfer changes nothing (tested).
+- [ ] The demo prints these four lines exactly:
+  ```
+  Alice: 100.00 | Bob: 50.00
+  Alice: 145.50 | Bob: 30.00
+  error: Bob cannot withdraw 100000 with balance 3000: insufficient funds
+  insufficient funds? true
+  ```
+- [ ] Table-driven tests in `package bank_test` pass with `go test -v`.
+
+**Explain:** Your tests are in `package bank_test`, not `package bank`. What can't they do, and why is that a good thing for a library?
