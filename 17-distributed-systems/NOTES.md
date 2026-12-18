@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Distributed systems and MapReduce · RPC and threads in Go · GFS and primary-backup replication · Raft · Linearizability, ZooKeeper, transactions and Spanner |
-| **Crash course** | not in the crash course (units 7–8's concurrency is the base) |
 | **Practice** | [README.md](README.md): 2 drills, Project 5 (MapReduce and Raft) |
 
 This unit follows MIT's 6.5840 (formerly 6.824) Distributed Systems. Its lectures are the videos, and

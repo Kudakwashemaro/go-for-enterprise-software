@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publish a release of the course: rebuild the course PDF and course.json, then
-# create a GitHub release with both PDFs attached under stable names. The
+# create a GitHub release with the PDF attached under a stable name. The
 # download links in README.md and on kudakwashem.is-a.dev use
 # releases/latest/download/<name>, so they always serve the newest release.
 #
@@ -18,7 +18,6 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
 course_pdf="Go for Enterprise Software [Course Notes].pdf"
-crash_pdf="Go Crash Course [Study Notes].pdf"
 site="https://kudakwashem.is-a.dev/courses/go"
 
 python3 _build/build_pdf.py
@@ -40,11 +39,10 @@ fi
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 cp "$course_pdf" "$stage/go-for-enterprise-software.pdf"
-cp "$crash_pdf" "$stage/go-crash-course.pdf"
 
 pages() { pdfinfo "$1" | awk '/^Pages:/ {print $2}'; }
 
-gh release create "$version" "$stage/go-for-enterprise-software.pdf" "$stage/go-crash-course.pdf" \
+gh release create "$version" "$stage/go-for-enterprise-software.pdf" \
   --target main \
   --title "Go for Enterprise Software $version" \
-  --notes "Course notes ($(pages "$course_pdf") pages) and the Go crash course ($(pages "$crash_pdf") pages). Read the course online at $site."
+  --notes "Course notes, $(pages "$course_pdf") pages. Read the course online at $site."

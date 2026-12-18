@@ -15,17 +15,8 @@
       "description": "Every unit's notes and practice in one file, with a video index and a coverage map.",
       "file": "go-for-enterprise-software.pdf",
       "url": "https://github.com/Kudakwashemaro/go-for-enterprise-software/releases/latest/download/go-for-enterprise-software.pdf",
-      "pages": 324,
-      "size": "15.2 MB"
-    },
-    {
-      "id": "crash-course",
-      "title": "Go crash course",
-      "description": "The language, spec chapter by spec chapter. Units 0–9 cite its pages.",
-      "file": "go-crash-course.pdf",
-      "url": "https://github.com/Kudakwashemaro/go-for-enterprise-software/releases/latest/download/go-crash-course.pdf",
-      "pages": 228,
-      "size": "5.3 MB"
+      "pages": 321,
+      "size": "15.1 MB"
     }
   ],
   "layers": [

@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Generics · Iterators: range over functions · Reflection · Odds and ends: embed, iota, init, build tags |
-| **Crash course** | Section 9, pp. 136–150; p. 60 (range over functions); p. 180 (the built-in functions) |
 | **Spec** | Type parameter declarations; Type constraints; Instantiations; Type inference; For statements with range clause; Iota; Built-in functions |
 | **Practice** | [README.md](README.md): 6 drills, Exercise 6, Lab 7 |
 
@@ -23,7 +22,6 @@
 
 ## Read
 
-- Crash course Section 9, pp. 136–150 (every rule here has a longer example there), p. 60 (the iterator preview) and p. 180 (the built-ins table).
 - [An Introduction To Generics](https://go.dev/blog/intro-generics) and [When To Use Generics](https://go.dev/blog/when-generics) (Go blog): the design, then the judgement.
 - [Tutorial: Getting started with generics](https://go.dev/doc/tutorial/generics): the shortest hands-on path.
 - [LGWT: Generics](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/generics) and [LGWT: Revisiting arrays and slices with generics](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/revisiting-arrays-and-slices-with-generics): `Reduce` and friends, test first.
@@ -35,7 +33,7 @@
 
 ## 1. Generics
 
-**Type parameters** (PDF p. 136). A generic function lists type parameters in square brackets. Each
+**Type parameters**. A generic function lists type parameters in square brackets. Each
 one has a **constraint**, an interface that says which types may stand in for it and what the body may
 do with them:
 
@@ -81,26 +79,26 @@ Output:
 ["go" "rust"]
 ```
 
-**Constraints are type sets** (PDF pp. 137–138). An operation is allowed on a `T` only if every type in
+**Constraints are type sets**. An operation is allowed on a `T` only if every type in
 the constraint's type set supports it:
 
 | Constraint | Type set | Allows |
 |------------|----------|--------|
 | `any` | every type | assign, pass, return, take the address |
-| `comparable` | strictly comparable types (PDF p. 139) | `==`, `!=`, map keys |
-| `cmp.Ordered` | `~int \| ~int8 \| … \| ~float64 \| ~string` (PDF p. 140) | `<`, `>`, plus `cmp.Compare`, `min`, `max` |
+| `comparable` | strictly comparable types | `==`, `!=`, map keys |
+| `cmp.Ordered` | `~int \| ~int8 \| … \| ~float64 \| ~string` | `<`, `>`, plus `cmp.Compare`, `min`, `max` |
 | `~int \| ~float64` | anything whose *underlying* type is one of those | arithmetic |
 | `interface{ ~string; String() string }` | the intersection: string-based types with that method | both |
 
 - `int` admits only `int`. `~int` admits every type whose underlying type is `int`, so your users'
   `type Score int` works. Without `~` the compiler says `MyInt does not satisfy … (possibly missing ~
-  for int …)` (PDF p. 138). Use `~` unless you have a reason not to.
+  for int …)`. Use `~` unless you have a reason not to.
 - An interface with type terms is a *general interface*. It can only be a constraint, never the type of
-  a variable (PDF p. 138).
+  a variable.
 - `comparable` admits interface types since Go 1.20, so `==` on a `T` can panic at run time when the
-  dynamic type is a slice (PDF p. 139).
+  dynamic type is a slice.
 
-**Instantiation and inference** (PDF pp. 141–143). Calling `Sum[int]` *instantiates* `Sum`: it
+**Instantiation and inference**. Calling `Sum[int]` *instantiates* `Sum`: it
 substitutes the type and checks the constraint. Usually the compiler infers the type arguments:
 from typed arguments first, then from constraints (`[S ~[]E, E any]` gets `E` from `S`), and then from
 untyped constants, which get their default types. A generic function used as a value needs its type
@@ -108,9 +106,9 @@ arguments, either written out or taken from the target type: `var f func(int) in
 Go 1.27 extends this to every assignment context. When inference fails you get
 `in call to Make, cannot infer T`, and you write `Make[int]()`.
 
-**Generic types** (PDF pp. 143–145) take type parameters too, and they must be instantiated wherever they
+**Generic types** take type parameters too, and they must be instantiated wherever they
 are used (`Stack[string]`, never `Stack`). Methods repeat the parameters in the receiver:
-`func (s *Stack[T]) Push(v T)`. Return "nothing" as `var zero T` plus `false` (PDF p. 144). Here is a
+`func (s *Stack[T]) Push(v T)`. Return "nothing" as `var zero T` plus `false`. Here is a
 generic type whose method is an iterator (section 2):
 
 ```go
@@ -163,7 +161,7 @@ Sam 31
 Tariro 20
 ```
 
-**Generic methods (Go 1.27)** (PDF pp. 145–147). A method may now declare its *own* type parameters,
+**Generic methods (Go 1.27)**. A method may now declare its *own* type parameters,
 after the method name. Before Go 1.27, `Then` below had to be a package function, and the chain read
 inside out:
 
@@ -208,12 +206,12 @@ Output:
 0 strconv.Atoi: parsing "x": invalid syntax
 ```
 
-Two limits remain (PDF pp. 146–147). An interface method can't declare type parameters
+Two limits remain. An interface method can't declare type parameters
 (`interface method must have no type parameters`). And a generic method never satisfies an interface
 method, because it is a family of methods, not one. So you can't call a generic method through an
 interface. If you need dynamic dispatch, give the method fixed types.
 
-**Self-referencing constraints (Go 1.26)** (PDF pp. 147–148). A generic type may mention itself in its
+**Self-referencing constraints (Go 1.26)**. A generic type may mention itself in its
 own type parameter list. That is how you say "a type that can be compared with itself", Go's version
 of Java's `<T extends Comparable<T>>`:
 
@@ -240,12 +238,12 @@ func (v Version) Less(w Version) bool {
 // Smallest(Version{1, 22}, Version{1, 9}, Version{2, 0}) == Version{1, 9}
 ```
 
-**The standard library is generic** (PDF p. 148). Read the signatures with `go doc`:
+**The standard library is generic**. Read the signatures with `go doc`:
 `slices.Sort[S ~[]E, E cmp.Ordered](x S)`, `slices.Index`, `slices.Clone` (which keeps your named
 slice type thanks to `S ~[]E`), `maps.Keys`, `slices.Sorted`, `sync.OnceValue[T]`,
 `atomic.Pointer[T]`. Before you write a helper, check `slices`, `maps` and `cmp`.
 
-**When not to use generics** (PDF p. 149). If you only call methods, take an interface:
+**When not to use generics**. If you only call methods, take an interface:
 `func Save(w io.Writer)`, not `func Save[W io.Writer](w W)`. If one collection holds different types,
 you need an interface. And if the body starts with a type switch on `T`, you need methods. Generics
 shine for containers, for algorithms over slices, maps and channels, and for replacing `any` plus type
@@ -254,7 +252,7 @@ second type, with the loosest constraint that compiles.
 
 ## 2. Iterators: range over functions
 
-Since Go 1.23, `for range` accepts a function (PDF p. 60):
+Since Go 1.23, `for range` accepts a function:
 
 | Shape | Name in `iter` | Loop |
 |-------|----------------|------|
@@ -498,7 +496,7 @@ debug build: true
   or generate one: `//go:generate stringer -type=Level` plus `go generate` writes `level_string.go`, so
   `fmt` prints `Warn` and `Level(7)`.
 - **`init()`** functions run once per package, after all package-level variables are initialized and
-  after the packages it imports, in file order (PDF p. 176, unit 5). Keep them for checks and
+  after the packages it imports, in file order. Keep them for checks and
   registration (`database/sql` drivers, `image` formats). Never put I/O or failure-prone setup in
   them, because they can't return an error and they run in every test binary. Prefer explicit setup in
   `main` or `run`.
@@ -512,7 +510,7 @@ debug build: true
   paragraph starting `Deprecated:` marks an API as deprecated for gopls, staticcheck and pkg.go.dev.
   `go doc ./yourpkg Parse` shows what your users will see, and `gofmt` reformats doc comments.
 
-**The built-in functions** (PDF p. 180). The universe block declares 18, and none has a function type,
+**The built-in functions**. The universe block declares 18, and none has a function type,
 so they can only be called, never passed as values. `append cap clear close complex copy delete imag len
 make max min new panic print println real recover`. You have met all but `complex`, `real` and `imag`
 (complex numbers) and `print`/`println`, which write to standard error and are for bootstrapping only.

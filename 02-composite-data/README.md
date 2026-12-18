@@ -1,6 +1,6 @@
 # Unit 2 · Composite Data: practice
 
-> Notes: [NOTES.md](NOTES.md) · Examples: `crash-course/examples/05-collections/`, `crash-course/examples/07-structs/` (`struct-literals`, `struct-compare`, `anonymous-struct`, `field-tags`, `pointer-basics`, `nil-pointer`, `struct-pointers`, `new-builtin`)
+> Notes: [NOTES.md](NOTES.md)
 
 Run every command from the workbook root. Before running each slicing example, draw the slice and its
 backing array on paper.
@@ -9,7 +9,6 @@ backing array on paper.
 
 Write `02-composite-data/answers.md`: your prediction first, then what actually happened.
 
-- **PDF 1–4:** p. 86.
 - **P1.** `s := make([]int, 3, 10); t := append(s, 4); s = append(s, 5); fmt.Println(t[3])`
 - **P2.** `var m map[string]int; fmt.Println(m["x"], len(m))`. What happens if the next line is `m["x"] = 1`?
 - **P3.** `a := [3]int{1, 2, 3}; b := a; b[0] = 9; fmt.Println(a[0])`
@@ -19,6 +18,10 @@ Write `02-composite-data/answers.md`: your prediction first, then what actually 
 - **P7.** ``json.Marshal(struct { A int; b int; C []int `json:",omitempty"` }{1, 2, nil})``: what JSON comes out?
 - **P8.** ``regexp.MustCompile(`a+b`).FindAllString("ab aab b abab", -1)``
 - **P9.** `var n []int; n = n[:0]; fmt.Println(n == nil)`
+- **P10.** After `a := []int{1, 2, 3, 4}; b := a[1:3]; b = append(b, 9)`, what are `a` and `b`? *Hint:* what is `cap(b)`?
+- **P11.** What are `len` and `cap` of `s := make([]string, 2, 8)`, and what does `s[2] = "x"` do? *Hint:* indexing checks one of the two.
+- **P12.** Write `repeated(words []string) []string`, which returns the words that occur more than once, sorted. *Hint:* count in a `map[string]int`, then collect and sort.
+- **P13.** What do `len("naïve")` and `len([]rune("naïve"))` return?
 
 ## 2. Break it → `_break/<name>/main.go`
 
@@ -287,13 +290,44 @@ Nothing secret here; ref 2026-12-01.
 
 **Explain:** Go's `regexp` guarantees linear-time matching. What feature common in other regex engines does it give up for that, and why does the guarantee matter for a server that matches user input?
 
-### ex3-wordfreq: Word Frequency (crash-course Exercise 3)
+### ex3-wordfreq: Word Frequency
 
-Folder: `02-composite-data/ex3-wordfreq/` · Spec: PDF pp. 194–197. Try it before reading the PDF's code.
+Folder: `02-composite-data/ex3-wordfreq/`
+
+Read a text from standard input until the input ends and print its most frequent words: a summary line,
+then the top N words, one per line, with rank, word, count and a bar of `*`, one per occurrence. Sort by
+count, highest first; words with equal counts appear in alphabetical order. Save this as
+`playground/proverb.txt`:
+
+```
+Go is fun. Go is fast!
+Is Go simple? Simple is not easy; easy is not simple,
+"Don't panic" - the Go proverb says: don't panic.
+```
+
+```
+$ go run ./02-composite-data/ex3-wordfreq < playground/proverb.txt
+25 words, 12 different
+ 1. is         5 *****
+ 2. go         4 ****
+ 3. simple     3 ***
+ 4. don't      2 **
+ 5. easy       2 **
+ 6. not        2 **
+ 7. panic      2 **
+ 8. fast       1 *
+ 9. fun        1 *
+10. proverb    1 *
+$ go run ./02-composite-data/ex3-wordfreq 3 < playground/proverb.txt
+25 words, 12 different
+ 1. is         5 *****
+ 2. go         4 ****
+ 3. simple     3 ***
+```
 
 **Done when:**
 - [ ] A word is a run of letters, digits and apostrophes. Words compare in lower case, and apostrophes at either end are dropped (`"Don't` counts as `don't`).
-- [ ] The summary line `25 words, 12 different` and the ranked lines match the PDF's sample input, including the alphabetical order of ties.
+- [ ] The summary line `25 words, 12 different` and the ranked lines match the sample run above, including the alphabetical order of ties.
 - [ ] N comes from the first argument and defaults to 10. A non-positive or non-numeric N prints an error to stderr and exits with status 2. Fewer than N words prints them all.
 - [ ] Splitting uses `strings.FieldsFunc`; sorting uses `slices.SortFunc` with `cmp.Compare`. Counting uses a `map[string]int`.
 - [ ] Text processing (split, rank) is in its own file, apart from `main.go`.

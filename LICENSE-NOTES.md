@@ -2,8 +2,8 @@
 
 Copyright (c) 2026 Kudakwashe Marongedza
 
-The course notes and documents in this repository (every `.md` file, and the PDFs attached to its
-releases) are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0),
+The course notes and documents in this repository (every `.md` file, and the course PDF attached to
+its releases) are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0),
 whose full text follows. Code is licensed separately, under MIT: see [LICENSE](LICENSE).
 
 To give credit, name Kudakwashe Marongedza and link to

@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Containers: multi-stage builds, distroless, Compose · Kubernetes for Go services · Observability: OpenTelemetry and Prometheus · CI/CD, releases and CLIs with Cobra · Extending Kubernetes: writing an operator |
-| **Crash course** | not in the crash course |
 | **Practice** | [README.md](README.md): 3 drills, Lab 12, HW 6 |
 
 All the code in this unit comes from one example service, `hello`, built and run on Go 1.27.1, Docker,

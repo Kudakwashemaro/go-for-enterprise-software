@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Concurrent file processing · Conventional synchronization and the memory model · Concurrency gotchas and the race detector · Advanced patterns: errgroup, semaphores, the scheduler |
-| **Crash course** | Section 10 pp. 152, 155–156, 165–168; Exercises 7 and 8, pp. 209–216 |
 | **Spec** | Go statements; Channel types; Send statements; plus [The Go Memory Model](https://go.dev/ref/mem), a separate document |
 | **Practice** | [README.md](README.md): 5 drills, Exercise 7, Project 2 |
 
@@ -25,7 +24,6 @@
 
 ## Read
 
-- Crash course pp. 155–156 (happens before), 165–168 (races, `Mutex`, atomics, `Once`, leaks) and 209–216 (Exercises 7 and 8).
 - Go by Example: [Worker Pools](https://gobyexample.com/worker-pools), [WaitGroups](https://gobyexample.com/waitgroups), [Rate Limiting](https://gobyexample.com/rate-limiting), [Mutexes](https://gobyexample.com/mutexes), [Atomic Counters](https://gobyexample.com/atomic-counters): one short program each.
 - [LGWT: Sync](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/sync): a test-first `Counter` with a mutex, and why `go vet` objects to copying it.
 - [The Go Memory Model](https://go.dev/ref/mem): the official rules. Read "Advice" and "Synchronization" first.
@@ -102,17 +100,17 @@ Four rules make this shape correct. Learn them as a set:
 1. **Every channel has exactly one closer**: the goroutine that knows no more sends will come. The
    feeder closes `jobs`. A separate goroutine closes `results`, but only after `wg.Wait()`.
 2. **Count before you start.** `wg.Add(1)` goes before the `go` statement, never inside the goroutine,
-   or `Wait` may see zero and return early (PDF p. 152). `wg.Go(f)` (Go 1.25) does it right for you, and
+   or `Wait` may see zero and return early. `wg.Go(f)` (Go 1.25) does it right for you, and
    `go vet` reports `WaitGroup.Add called from inside new goroutine`.
 3. **Results arrive in any order.** Make the output deterministic yourself, by sorting or keying.
-   Exercise 7 sorts by job (PDF p. 211).
+   Exercise 7 sorts by job.
 4. **A `WaitGroup` must not be copied.** Pass `*sync.WaitGroup`, or let closures capture it.
 
 **When not to use a pool.** A pool is right when the work is CPU-bound and you want exactly N busy
 cores, or when each worker holds something expensive (a connection, a buffer). For I/O-bound work,
 Bryan Mills argues for a goroutine per task plus a limit on how many run (a semaphore, section 4).
 No goroutines sit idle, and there's no pool to shut down. More goroutines than cores don't make
-CPU-bound work faster: Exercise 7 ran 2.5× faster on 4 cores, not 4× (PDF p. 212), because the jobs
+CPU-bound work faster: Exercise 7 ran 2.5× faster on 4 cores, not 4×, because the jobs
 were uneven and the last one ran alone. Concurrency also has a cost. For small jobs, the channel
 operations can cost more than the work (100 Go Mistakes #56).
 
@@ -191,7 +189,7 @@ structure: a cache, a counter or a connection pool. Then you protect it. The Go 
 communicate by sharing memory; share memory by communicating" is advice, not a ban: `sync` is in the
 standard library for good reasons.
 
-**`sync.Mutex`** admits one goroutine at a time to the code between `Lock` and `Unlock` (PDF p. 166).
+**`sync.Mutex`** admits one goroutine at a time to the code between `Lock` and `Unlock`.
 Its zero value is unlocked and ready. The habits that keep you safe:
 
 - Put the mutex in the struct, directly above the fields it guards, with a `// guards x` comment.
@@ -199,7 +197,7 @@ Its zero value is unlocked and ready. The habits that keep you safe:
 - Use pointer receivers and never copy the struct. `go vet` reports
   `passes lock by value: … contains sync.Mutex`.
 - A Go mutex is **not reentrant**. Locking it again in the same goroutine blocks forever, so split the
-  work into a `fooLocked` helper that expects the caller to hold the lock (PDF p. 214).
+  work into a `fooLocked` helper that expects the caller to hold the lock.
 - Don't hold a lock across slow work (I/O, channel sends, calls into unknown code).
 
 **`sync.RWMutex`** allows many readers (`RLock`) or one writer (`Lock`). It pays off only when reads
@@ -207,7 +205,7 @@ far outnumber writes and the critical section isn't tiny. Otherwise a plain `Mut
 simpler.
 
 **`sync/atomic`** types (`atomic.Int64`, `atomic.Bool`, `atomic.Pointer[T]`) do a single
-read-modify-write as one indivisible step, with no lock (PDF p. 166). Use them for a lone counter or
+read-modify-write as one indivisible step, with no lock. Use them for a lone counter or
 flag, not for invariants that span two fields.
 
 ```go
@@ -239,7 +237,7 @@ func (c *Cache) Set(k, v string) {
 ```
 
 **`sync.Once`, `OnceValue`, `OnceValues`** run a function exactly once. Every other caller waits until
-it has finished, so all of them see what it set up (PDF p. 167). `OnceValue` (Go 1.21) is the idiom for
+it has finished, so all of them see what it set up. `OnceValue` (Go 1.21) is the idiom for
 a lazily computed package-level value:
 
 ```go
@@ -261,7 +259,7 @@ in doubt, write the simplest version and run it under `-race`.
 ### The memory model: happens before
 
 When one goroutine writes a variable and another reads it, is the reader guaranteed to see the write?
-Only if something orders them. *The Go Memory Model* calls that order **happens before** (PDF p. 155).
+Only if something orders them. *The Go Memory Model* calls that order **happens before**.
 Inside one goroutine, statements happen in program order. Between goroutines, only synchronization
 creates an order:
 
@@ -279,7 +277,7 @@ creates an order:
 A **data race** is two goroutines accessing the same variable, at least one of them writing, with no
 happens-before order between them. Go guarantees nothing about a racy program. The reader may see the
 old value or the new one. For values bigger than a machine word (strings, slices, interfaces) it may
-see a torn mix of both, which can crash the program (PDF p. 155). There are no "benign" races. A
+see a torn mix of both, which can crash the program. There are no "benign" races. A
 race-free program, though, behaves as if its goroutines took turns on one processor: the model is
 "DRF-SC", sequentially consistent for data-race-free programs.
 
@@ -323,7 +321,7 @@ wait on a channel or a `WaitGroup`.
 ## 3. Concurrency gotchas and the race detector
 
 **The race detector.** `go test -race` and `go run -race` instrument every memory access and report
-any pair that nothing orders (PDF p. 165). The race below, on a map, is real output with the runtime
+any pair that nothing orders. The race below, on a map, is real output with the runtime
 frames trimmed:
 
 ```go
@@ -382,8 +380,8 @@ from now on, as the marker does.
 | Copying a struct that holds a lock | two independent locks: no protection | pointer receivers; `go vet` catches it |
 | Unlocking an unlocked mutex | `fatal error: sync: unlock of unlocked mutex` | `defer mu.Unlock()` right after `Lock` |
 | Locking twice in one goroutine | deadlock (not reentrant) | a `…Locked` helper |
-| Two locks taken in opposite orders | deadlock under load | one global lock order (PDF p. 214) |
-| A send nobody will receive | goroutine leak (PDF p. 167) | buffer of 1 for a single result; `select` on `ctx.Done()` |
+| Two locks taken in opposite orders | deadlock under load | one global lock order |
+| A send nobody will receive | goroutine leak | buffer of 1 for a single result; `select` on `ctx.Done()` |
 | `select` with `default` in a loop | a core spinning at 100% | block instead; or a ticker |
 | Closure capturing a loop variable | every goroutine sees the last value (only before Go 1.22) | already fixed: `go 1.22`+ in go.mod |
 
@@ -429,9 +427,9 @@ goroutine 19 [sync.Mutex.Lock]:
 The bracket after each goroutine says what it is blocked on. In a server, other goroutines (the
 listener, timers) are still alive, so you get no fatal error, just requests that never finish. That is
 why the cure is a rule you follow, not a check you hope for. Exercise 8's `Transfer` locks the account
-with the lower ID first (PDF pp. 213–214).
+with the lower ID first.
 
-**Leaks** (PDF p. 167). The garbage collector never frees a blocked goroutine, or anything it refers
+**Leaks**. The garbage collector never frees a blocked goroutine, or anything it refers
 to. For every goroutine you start, know how it ends. In tests, compare `runtime.NumGoroutine()`
 before and after: a number that only grows is a leak.
 

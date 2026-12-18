@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Anatomy of a production service: config, slog, graceful shutdown · JSON APIs done right: validation, errors, pagination · Authentication and authorization · Hardening: rate limits, timeouts, CORS, OpenAPI |
-| **Crash course** | not in the crash course (builds on units 5, 6, 11 and 12) |
 | **Practice** | [README.md](README.md): 4 drills, Project 4 (Production REST API) |
 
 ## Watch

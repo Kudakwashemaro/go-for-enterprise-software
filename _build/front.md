@@ -1,12 +1,11 @@
 # About this course
 
-This document follows the GO7 course structure, units 0 to 18. Units 0–9 condense *Go Crash Course
-[Study Notes]* (a second PDF, released alongside this one) and cite its pages: when a note feels short, the cited page
-has the full explanation and a runnable program. Units 10–18 go past the crash course, into
+This document follows the GO7 course structure, units 0 to 18. Units 0–9 cover the language and its
+tools, from a first program to generics and reflection. Units 10–18 go into production work:
 performance, services, data, gRPC, events, cloud-native deployment and distributed systems.
 
 - **Read online:** [kudakwashem.is-a.dev/courses/go](https://kudakwashem.is-a.dev/courses/go)
-- **Source, updates and both PDFs:** [github.com/Kudakwashemaro/go-for-enterprise-software](https://github.com/Kudakwashemaro/go-for-enterprise-software)
+- **Source, updates and the PDF:** [github.com/Kudakwashemaro/go-for-enterprise-software](https://github.com/Kudakwashemaro/go-for-enterprise-software)
 - **Licence:** notes CC BY 4.0, code MIT
 
 ## How to use it
@@ -16,8 +15,8 @@ Each unit has two parts:
 - **Notes:** what to watch, what to read, the condensed teaching (one section per GO7 lecture topic),
   key points, and questions to check yourself.
 - **Practice:** *Predict* (write down what snippets print, then check), *Break it* (cause listed errors
-  on purpose and record the messages), and *Build*: drills, the GO7 lab, homework, the crash-course
-  exercise and projects. Each task has a "Done when" checklist and an "Explain" question.
+  on purpose and record the messages), and *Build*: drills, the GO7 lab, homework, the exercise and
+  projects. Each task has a "Done when" checklist and an "Explain" question.
 
 There are no time estimates. Work through the units in order, and don't move on while a task scores
 under 7/10. Projects can run alongside the next unit. The midterm (after unit 6) covers units 0–6. The
@@ -29,27 +28,27 @@ to mark it.
 
 ## Unit map
 
-| # | Unit | Crash course | Graded work |
-|---|------|--------------|-------------|
-| 0 | Workflow: why Go, the toolchain, a first real program | pp. 1–12, 17, 20 | Lab 0 |
-| 1 | Basics: types, constants, operators, strings, control flow, I/O | Sections 1–4 | Lab 1 · Ex 1 Grades · Ex 2 Units |
-| 2 | Composite data: arrays, slices, maps, structs and JSON, pointers, nil, regex, templates | Section 5 · pp. 102–108 | Lab 2 · HW 1 Text Processing · Ex 3 Word Frequency |
-| 3 | Functions: defer, panic and recover, closures, recursion, program design | Section 6 | Lab 3 · Ex 4 Safe Calculator · Project 1 Hog |
-| 4 | Methods and interfaces: composition, interfaces in detail, DI and mocking | pp. 109–129 | Lab 4 · HW 2 Designing with Interfaces · Ex 5 Shapes |
-| 5 | Errors, packages and modules: wrapping, modules, workspaces, layout | pp. 100, 130–135 · Section 11 | Lab 5 · Ex 8 Bank Package |
-| 6 | Testing: subtests, examples, coverage, fuzzing, fakes, golden files, synctest | — | HW 3 Testing in Depth · Midterm |
-| 7 | Concurrency I: goroutines, channels, select, context, patterns | Section 10 | Lab 6 |
-| 8 | Concurrency II: worker pools, sync, memory model, race detector, errgroup, scheduler | pp. 155, 167 | Ex 7 Worker Pool · Project 2 Crawler and Log Pipeline |
-| 9 | Generics, iterators, reflection, embed, build tags | Section 9 · pp. 60, 180 | Lab 7 · Ex 6 Generic Collections |
-| 10 | Performance: benchmarks, pprof, traces, escape analysis, GC, PGO, linting | — | HW 4 Performance |
-| 11 | Networking and HTTP: clients, servers, TCP, routing, middleware, templates, WebSockets | — | Lab 8 · Project 3 Bitcask KV Store |
-| 12 | Data layer: database/sql, pgx, sqlc, migrations, transactions, Redis | — | Lab 9 |
-| 13 | Production APIs: config, slog, shutdown, validation, errors, auth, rate limits, OpenAPI | — | Project 4 Production REST API |
-| 14 | gRPC: protobuf and buf, streaming, interceptors, deadlines, gateway | — | Lab 10 · HW 5 A gRPC Service |
-| 15 | Event-driven: NATS JetStream, Kafka, outbox, idempotency, sagas | — | Lab 11 |
-| 16 | Cloud-native: Docker, Kubernetes, probes, OpenTelemetry, CI/CD, operators | — | Lab 12 · HW 6 Kubernetes Tooling |
-| 17 | Distributed systems (MIT 6.5840): MapReduce, Raft, replication, transactions | — | Project 5 MapReduce and Raft |
-| 18 | Special topics: interpreters, unsafe, cgo, WebAssembly, microservice design | p. 181 | Lab 13 · Capstone · Final |
+| # | Unit | Graded work |
+|---|------|-------------|
+| 0 | Workflow: why Go, the toolchain, a first real program | Lab 0 |
+| 1 | Basics: types, constants, operators, strings, control flow, I/O | Lab 1 · Ex 1 Grades · Ex 2 Units |
+| 2 | Composite data: arrays, slices, maps, structs and JSON, pointers, nil, regex, templates | Lab 2 · HW 1 Text Processing · Ex 3 Word Frequency |
+| 3 | Functions: defer, panic and recover, closures, recursion, program design | Lab 3 · Ex 4 Safe Calculator · Project 1 Hog |
+| 4 | Methods and interfaces: composition, interfaces in detail, DI and mocking | Lab 4 · HW 2 Designing with Interfaces · Ex 5 Shapes |
+| 5 | Errors, packages and modules: wrapping, modules, workspaces, layout | Lab 5 · Ex 8 Bank Package |
+| 6 | Testing: subtests, examples, coverage, fuzzing, fakes, golden files, synctest | HW 3 Testing in Depth · Midterm |
+| 7 | Concurrency I: goroutines, channels, select, context, patterns | Lab 6 |
+| 8 | Concurrency II: worker pools, sync, memory model, race detector, errgroup, scheduler | Ex 7 Worker Pool · Project 2 Crawler and Log Pipeline |
+| 9 | Generics, iterators, reflection, embed, build tags | Lab 7 · Ex 6 Generic Collections |
+| 10 | Performance: benchmarks, pprof, traces, escape analysis, GC, PGO, linting | HW 4 Performance |
+| 11 | Networking and HTTP: clients, servers, TCP, routing, middleware, templates, WebSockets | Lab 8 · Project 3 Bitcask KV Store |
+| 12 | Data layer: database/sql, pgx, sqlc, migrations, transactions, Redis | Lab 9 |
+| 13 | Production APIs: config, slog, shutdown, validation, errors, auth, rate limits, OpenAPI | Project 4 Production REST API |
+| 14 | gRPC: protobuf and buf, streaming, interceptors, deadlines, gateway | Lab 10 · HW 5 A gRPC Service |
+| 15 | Event-driven: NATS JetStream, Kafka, outbox, idempotency, sagas | Lab 11 |
+| 16 | Cloud-native: Docker, Kubernetes, probes, OpenTelemetry, CI/CD, operators | Lab 12 · HW 6 Kubernetes Tooling |
+| 17 | Distributed systems (MIT 6.5840): MapReduce, Raft, replication, transactions | Project 5 MapReduce and Raft |
+| 18 | Special topics: interpreters, unsafe, cgo, WebAssembly, microservice design | Lab 13 · Capstone · Final |
 
 ## Resources used throughout
 

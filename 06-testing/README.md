@@ -1,6 +1,6 @@
 # Unit 6 · Testing: practice
 
-> Notes: [NOTES.md](NOTES.md) · Crash course pp. 217–219 (the bank tests) · Reference: `go doc testing`
+> Notes: [NOTES.md](NOTES.md) · Reference: `go doc testing`
 
 From this unit on, **every task has `_test.go` files**, and the marker runs `go test` on each one.
 Run commands from the workbook root.

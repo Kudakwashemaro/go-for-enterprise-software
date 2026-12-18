@@ -1,6 +1,6 @@
 # Unit 1 · Basics: practice
 
-> Notes: [NOTES.md](NOTES.md) · Examples: `crash-course/examples/01-first/`, `crash-course/examples/02-lexical/`, `crash-course/examples/03-types/`, `crash-course/examples/04-control/`
+> Notes: [NOTES.md](NOTES.md)
 
 Run every command from the workbook root (the folder with `go.mod`). Sample input files go in `playground/`.
 
@@ -8,7 +8,6 @@ Run every command from the workbook root (the folder with `go.mod`). Sample inpu
 
 Write `01-basics/answers.md`. For each item, give your prediction first, then what actually happened.
 
-- **PDF practice:** p. 21 (1–4), p. 38 (1–4), p. 54 (1–3), p. 71 (2 and 3; question 1 is about `defer`, which is unit 3). Cover the answer lines first.
 - **P1.** `fmt.Printf("%5.1f|%-5d|%05d\n", 3.14159, 42, 42)`. Show the spaces.
 - **P2.** `fmt.Printf("%q %v %T\n", "hi", 'A', 'A')`. Why is the second value a number?
 - **P3.** `const c = 1 << 62`, then `fmt.Println(c / (1 << 60))`
@@ -42,6 +41,19 @@ Write `01-basics/answers.md`. For each item, give your prediction first, then wh
   }
   ```
 - **P11.** `s := "go"; for i := range len(s) { fmt.Print(s[i], " ") }; fmt.Println(string(s[0]) + "!")`
+- **P12.** What exactly does `fmt.Print("x", 1, 2, "y", 3)` print? *Hint:* `Print` adds a space only between two operands that are both non-strings.
+- **P13.** A file imports `"os"` and declares `n := 5` inside `main`, but uses neither. What happens when you build it? *Hint:* the compiler reports every problem it finds, not only the first.
+- **P14.** Write one `Printf` that prints `3.14159` as `  3.14` (width 6, two decimals) and `255` as `0xff`, on one line. *Hint:* the `#` flag adds the `0x` prefix to `%x`.
+- **P15.** Write a program that reads lines until the input ends and prints the longest one, quoted. *Hint:* loop on `in.Scan()` and keep the longest text so far.
+- **P16.** Which of these are valid integer literals, and what are their values: `1_000`, `0x_1F`, `1__0`, `0b102`, `0o17`, `017`?
+- **P17.** What are the values and types of `x` in `const x = 7 / 2` and of `y` in `y := 7 / 2.0`? *Hint:* mixed kinds take the later kind.
+- **P18.** Someone splits a statement as `x := 1` on one line and `+ 2` on the next. What does the compiler say, and why? *Hint:* what is the last token of the first line?
+- **P19.** Declare a type `Style` with flags `Bold`, `Italic` and `Underline` using `iota`, then set `Bold` and `Underline` and test for `Italic`. *Hint:* `1 << iota`.
+- **P20.** `var x uint8 = 200; x += 100; fmt.Println(x)`. *Hint:* unsigned arithmetic is modulo 2⁸.
+- **P21.** Given `n := 7` and `d := 2`, print `3.5`. *Hint:* both operands must be floats before you divide.
+- **P22.** Why does `var a int32 = 5; var b int = a + 1` fail to compile, and how do you fix it?
+- **P23.** For `x := 5`, what does `switch { case x > 3: fmt.Print("a"); fallthrough; case x > 10: fmt.Print("b"); default: fmt.Print("c") }` print? *Hint:* does `fallthrough` test the next case?
+- **P24.** What does `x := 1; { x := x + 1; fmt.Print(x) }; fmt.Print(x)` print? *Hint:* where does the scope of the inner `x` begin?
 
 ## 2. Break it → `_break/<name>/main.go`
 
@@ -383,13 +395,14 @@ LINE  KIND    CODE                     RESULT
 
 **Explain:** What does `int(r - '0')` compute for the rune `'7'`, and why would using byte positions (`code[i]`) give the wrong position in the error message if a code contained `é`?
 
-### ex1-grades: Grades (crash course Exercise 1)
+### ex1-grades: Grades
 
-Folder: `01-basics/ex1-grades/` · PDF pp. 187–190
+Folder: `01-basics/ex1-grades/`
 
-Read only the **TASK** box on p. 187, then close the PDF and write your version. Once it passes (7/10 or
-more), read the PDF's approach and solution and ask Claude to compare them with yours. Do at least one
-"Make it yours" item: it counts as the stretch.
+Read a class list from standard input, one student per line, until the input ends. Each line holds a
+name and a mark separated by spaces. The mark is the last word and the name is everything before it, so
+`Tariro Moyo 78` is a valid line. Report and skip bad lines, then print a table of names, marks and
+letter grades, with a summary below it.
 
 Save this as `playground/class.txt`:
 
@@ -412,14 +425,15 @@ Alan Turing 91
 - [ ] With no valid lines, it prints a message instead of the report.
 - [ ] The program is split into two files in the folder (reading and reporting), both `package main`.
 
-**Explain:** Why must the total be converted to `float64` *before* dividing, and what would `float64(total / count)` print for the PDF's first class list?
+**Explain:** Why must the total be converted to `float64` *before* dividing, and what would `float64(total / count)` print for the class list above?
 
-### ex2-units: Units (crash course Exercise 2)
+### ex2-units: Units
 
-Folder: `01-basics/ex2-units/` · PDF pp. 191–193
+Folder: `01-basics/ex2-units/`
 
-Same routine: the TASK box on p. 191 first, the solution only after you pass. The `String()` method is a
-preview of unit 4. Copy its shape from the weekday example on PDF p. 37.
+Show byte sizes and durations in units a person can read, and show where Go's exact constants end and
+fixed-size variables begin. The `String()` method is a preview of unit 4: write it as
+`func (b ByteSize) String() string { … }`, and `fmt` calls it whenever it prints a `ByteSize`.
 
 **Done when:**
 - [ ] `ByteSize` (underlying `float64`) has `KB` … `YB` from one `iota` expression, `1 << (10 * (iota + 1))`.

@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Event-driven architecture and NATS JetStream · Kafka with franz-go: partitions, consumer groups, ordering · Reliability: outbox, idempotency, retries, sagas |
-| **Crash course** | not in the crash course (builds on units 7–8, 12 and 13) |
 | **Practice** | [README.md](README.md): 3 drills, Lab 11 (Event-Driven Services) |
 
 ## Watch

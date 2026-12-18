@@ -166,15 +166,13 @@ def video_index():
 
 
 def coverage_map():
-    lines = ["# Coverage map", "", "Every GO7 lecture topic and every crash-course subsection, and where this course covers it.", ""]
-    for source, heading in (("GO7", "GO7 lecture topics"), ("PDF", "Crash-course subsections")):
-        lines += [f"## {heading}", "", "| Item | Covered in |", "|------|------------|"]
-        for tsv in sorted((BUILD / "units").glob("*.coverage.tsv")):
-            for row in read_tsv(tsv):
-                if row["source"] == source:
-                    where = row["where"].split("#")[0].replace("/NOTES.md", "").replace("/README.md", " (practice)")
-                    lines.append(f"| {row['item'].replace('|', '/')} | {where} |")
-        lines.append("")
+    lines = ["# Coverage map", "", "Every GO7 lecture topic, and where this course covers it.", "",
+             "| Item | Covered in |", "|------|------------|"]
+    for tsv in sorted((BUILD / "units").glob("*.coverage.tsv")):
+        for row in read_tsv(tsv):
+            if row["source"] == "GO7":
+                where = row["where"].split("#")[0].replace("/NOTES.md", "").replace("/README.md", " (practice)")
+                lines.append(f"| {row['item'].replace('|', '/')} | {where} |")
     return appendix("app-coverage", "B", "\n".join(lines))
 
 

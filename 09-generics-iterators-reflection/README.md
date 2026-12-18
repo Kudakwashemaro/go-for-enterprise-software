@@ -1,6 +1,6 @@
 # Unit 9 · Generics, Iterators and Reflection: practice
 
-> Notes: [NOTES.md](NOTES.md) · Examples: `crash-course/examples/09-generics/` (`first-generic`, `type-sets`, `comparable-keys`, `cmp-ordered`, `instantiation`, `inference`, `generic-stack`, `pair-list`, `generic-methods`, `self-ref-constraint`, `std-generics`), `crash-course/examples/04-control/range-func`, `crash-course/examples/11-packages/complex-builtins`
+> Notes: [NOTES.md](NOTES.md)
 
 Tests are required for every task. Run `go test` on the task folder before you save the last file.
 
@@ -8,7 +8,6 @@ Tests are required for every task. Run `go test` on the task folder before you s
 
 Write `09-generics-iterators-reflection/answers.md`: your prediction first, then what happened.
 
-- **PDF 1–4:** pp. 149–150.
 - **P1.** With `func Zero[T any]() T { var z T; return z }`, what does
   `fmt.Printf("%q %v %v\n", Zero[string](), Zero[*int](), Zero[[]int]() == nil)` print?
 - **P2.** `func Sum[T int | float64](xs ...T) T` exists, and `type MyInt int`. Does `Sum(MyInt(1), MyInt(2))` compile? If not, what's the smallest fix?
@@ -29,6 +28,10 @@ Write `09-generics-iterators-reflection/answers.md`: your prediction first, then
   what does `for v := range count(5) { if v == 2 { break }; fmt.Print("b", v, " ") }` print? And `fmt.Println(slices.Collect(count(3)))`?
 - **P5.** `var x any = 3.5; v := reflect.ValueOf(x); fmt.Println(v.Kind(), v.Type(), v.CanSet())`
 - **P6.** `const ( KB = 1 << (10 * (iota + 1)); MB; GB )`, then `fmt.Println(KB, MB, GB)`
+- **P7.** Write `Filter[T any](s []T, keep func(T) bool) []T`, which returns the elements for which `keep` is true. *Hint:* the body needs no operation on `T`, so `any` is enough.
+- **P8.** Why does `func Max[T any](a, b T) T { if a > b { return a }; return b }` not compile, and what is the smallest fix? *Hint:* is `>` defined for every type in `any`'s type set?
+- **P9.** With `type Number interface{ ~int | ~float64 }`, `func Scale[S ~[]E, E Number](s S, k E) S` and `func Sum[T Number](xs ...T) T`, what are the type arguments in `Scale([]int{1, 2}, 3)` and in `Sum(1, 2.5)`? *Hint:* typed arguments first, then constraints, then untyped constants.
+- **P10.** Since Go 1.27, which of these compile? (a) a method `func (s *Set[T]) Map[U comparable](f func(T) U) *Set[U]`; (b) an interface `type Mappable interface { Map[U any](f func(int) U) }`; (c) `var n interface{ ~int }`. *Hint:* one generic-method rule, one interface rule, one general-interface rule.
 
 ## 2. Break it → `_break/<name>/main.go`
 
@@ -207,11 +210,11 @@ templates: bye.txt hello.txt
 
 **Explain:** What's in the binary that wasn't there before `//go:embed`, and when would you read files at run time instead?
 
-### ex6-collections: Generic Collections (crash-course Exercise 6)
+### ex6-collections: Generic Collections
 
-Folder: `09-generics-iterators-reflection/ex6-collections/` · PDF pp. 205–209
+Folder: `09-generics-iterators-reflection/ex6-collections/`
 
-Build the toolkit from the exercise's TASK box, one file per concept (`stack.go`, `set.go`, `funcs.go`, `main.go`):
+Build a small generic toolkit and a `main` that exercises every part of it, one file per concept (`stack.go`, `set.go`, `funcs.go`, `main.go`):
 - `Stack[T any]` with `Push`, `Pop` and `Len`, and the Go 1.27 generic method `MapTo[U any](f func(T) U) *Stack[U]`
 - `Set[T comparable]` with `NewSet`, `Add`, `Has`, `Len` and `All() iter.Seq[T]`
 - `Map`, `Filter` and `Reduce` over slices

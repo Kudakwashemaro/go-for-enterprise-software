@@ -27,8 +27,6 @@ DOWNLOADS = (
     # (id, title, release asset name, local file it is built as, description)
     ("course", "Course notes", "go-for-enterprise-software.pdf", "Go for Enterprise Software [Course Notes].pdf",
      "Every unit's notes and practice in one file, with a video index and a coverage map."),
-    ("crash-course", "Go crash course", "go-crash-course.pdf", "Go Crash Course [Study Notes].pdf",
-     "The language, spec chapter by spec chapter. Units 0–9 cite its pages."),
 )
 
 

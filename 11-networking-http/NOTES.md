@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Networking with HTTP · TCP, UDP and protocol design · Writing HTTP services: routing, middleware, handlers · Web apps: templates, WebSockets, CLIs |
-| **Crash course** | not in the crash course |
 | **Practice** | [README.md](README.md): 3 drills, Lab 8, Project 3 (Bitcask KV store) |
 
 ## Watch

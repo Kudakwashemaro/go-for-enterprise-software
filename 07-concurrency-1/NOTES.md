@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | What is concurrency? · CSP, goroutines and channels · Select · Context · Channels in detail and concurrency patterns |
-| **Crash course** | Section 10, pp. 151–164 (the race detector, the memory model, mutexes and leaks, pp. 155 and 165–168, are unit 8) |
 | **Spec** | Go statements; Channel types; Send statements; Receive operator; Select statements; Close; For statements (range over channels) |
 | **Practice** | [README.md](README.md): 4 drills, Lab 6 |
 
@@ -26,7 +25,6 @@
 
 ## Read
 
-- Crash course pp. 151–164: goroutines, channels, `select`, patterns and context, each with a program you can run from `crash-course/examples/10-concurrency/`.
 - [Blog: Concurrency is not parallelism](https://go.dev/blog/waza-talk): Pike's talk, with the slides.
 - [LGWT: Concurrency](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/concurrency), [LGWT: Select](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/select) and [LGWT: Context](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/context): the same ideas, test first.
 - Go by Example: [goroutines](https://gobyexample.com/goroutines), [channels](https://gobyexample.com/channels), [closing channels](https://gobyexample.com/closing-channels), [select](https://gobyexample.com/select), [timeouts](https://gobyexample.com/timeouts), [non-blocking operations](https://gobyexample.com/non-blocking-channel-operations), [context](https://gobyexample.com/context).
@@ -45,10 +43,10 @@ it is correct on one core and faster on many. That's Pike's point. Concurrency i
 
 Go's model is CSP, Hoare's *communicating sequential processes*: each goroutine is plain sequential code,
 and goroutines coordinate by sending values over channels. The proverb: **don't communicate by sharing
-memory; share memory by communicating** (PDF p. 151). Locks still exist (unit 8). Channels are for handing
+memory; share memory by communicating**. Locks still exist (unit 8). Channels are for handing
 data and signals from one goroutine to another.
 
-**The go statement** (PDF p. 151). `go f(x)` evaluates `f` and `x` now, starts the call in a new goroutine,
+**The go statement**. `go f(x)` evaluates `f` and `x` now, starts the call in a new goroutine,
 and carries on at once. There is no handle, no ID and no return value, and nothing can stop a goroutine
 from outside. Goroutines start with a few KB of stack, and the runtime multiplexes them onto
 `GOMAXPROCS` OS threads (one per core by default), so 100 000 of them is normal.
@@ -75,7 +73,7 @@ alive for about a second at exit, which proves nothing about correctness.)
 
 ## 2. CSP, goroutines and channels
 
-**Waiting: `sync.WaitGroup`** (PDF p. 152). It counts unfinished goroutines. `wg.Go(f)` (Go 1.25) does
+**Waiting: `sync.WaitGroup`**. It counts unfinished goroutines. `wg.Go(f)` (Go 1.25) does
 `Add(1)`, starts `f` and calls `Done` when `f` returns, and `wg.Wait()` blocks until the count is zero. If
 each goroutine writes its *own* slot of a slice made in advance, no lock is needed:
 
@@ -98,16 +96,16 @@ Output:
 ```
 
 With the older form, call `wg.Add(1)` *before* the `go` statement, and pass `*sync.WaitGroup`, never a
-copy (`go vet`: `passes lock by value`) (PDF p. 153). Never "wait" with `time.Sleep`.
+copy (`go vet`: `passes lock by value`). Never "wait" with `time.Sleep`.
 
-**Channels** (PDF p. 153). `make(chan T)` is *unbuffered*: a send waits for a receiver and a receive
+**Channels**. `make(chan T)` is *unbuffered*: a send waits for a receiver and a receive
 waits for a sender, so each transfer is a handover that also synchronises the two goroutines.
 `make(chan T, n)` is *buffered*: sends don't wait while there is room, receives don't wait while there
 are values. `ch <- v` sends, `v := <-ch` receives, and `len`/`cap` report the buffer.
 
 `close(ch)` says "no more values". Receivers get the values already buffered, then the zero value at
 once, forever. `v, ok := <-ch` has `ok == false` only when the channel is closed *and* empty, and
-`for v := range ch` stops there (PDF p. 154, 157):
+`for v := range ch` stops there:
 
 ```go
 func main() {
@@ -148,9 +146,9 @@ queue of N jobs or a semaphore of N slots. A big buffer "to be safe" only hides 
 
 ## 3. Select
 
-`select` waits on several channel operations and runs one that can proceed (PDF p. 159). The commonest
+`select` waits on several channel operations and runs one that can proceed. The commonest
 use is a timeout. With a `default` case it never blocks. When several cases are ready it picks one *at
-random*, and source order gives no priority (PDF p. 160).
+random*, and source order gives no priority.
 
 ```go
 // lookup answers after d. The buffer of 1 lets it finish even if nobody waits.
@@ -189,7 +187,7 @@ timed out
 nothing yet
 ```
 
-**The nil-channel trick** (PDF p. 160–161). A nil channel is never ready, so setting a channel variable to
+**The nil-channel trick**. A nil channel is never ready, so setting a channel variable to
 `nil` switches its case off. You need this when merging channels that close at different times, because
 a closed channel is *always* ready and the loop would spin on zero values:
 
@@ -230,7 +228,7 @@ for work, one for a ticker or timeout, and one for `ctx.Done()`.
 
 A goroutine must *notice* that it should stop. The basic signal is a done channel: a `chan struct{}`
 that's never sent on, only closed. Every receiver sees a close, so one `close(done)` stops any number of
-goroutines (PDF p. 163). `context.Context` packages that idea with a reason and a deadline:
+goroutines. `context.Context` packages that idea with a reason and a deadline:
 
 | You write | You get |
 |-----------|---------|
@@ -240,7 +238,7 @@ goroutines (PDF p. 163). `context.Context` packages that idea with a reason and 
 | `context.WithValue(parent, key, v)` | request-scoped data (a request ID), never optional parameters |
 
 Cancelling a parent cancels every context derived from it, so a server cancels all the work of a request
-whose client went away. The conventions (PDF p. 164):
+whose client went away. The conventions:
 - A function that may block takes `ctx context.Context` as its **first** parameter.
 - Always call the `cancel` you get back, usually `defer cancel()`. `go vet` reports a discarded one:
   `the cancel function returned by context.WithTimeout should be called, not discarded`.
@@ -282,7 +280,7 @@ Wrap `ctx.Err()` with `%w` so callers can still test it with `errors.Is`.
 
 ## 5. Channels in detail and concurrency patterns
 
-**The three states of a channel.** Learn this table (PDF p. 155–156):
+**The three states of a channel.** Learn this table:
 
 | Operation | nil channel | open channel | closed channel |
 |-----------|-------------|--------------|----------------|
@@ -290,14 +288,14 @@ Wrap `ctx.Err()` with `%w` so callers can still test it with `errors.Is`.
 | `<-ch` | blocks forever | waits for a value | buffered values, then the zero value at once |
 | `close(ch)` | **panic**: `close of nil channel` | closes it | **panic**: `close of closed channel` |
 
-**Direction in the type** (PDF p. 157). `chan<- T` may only send and `<-chan T` may only receive. A
+**Direction in the type**. `chan<- T` may only send and `<-chan T` may only receive. A
 `chan T` converts to either, so the compiler checks that each side uses it one way. Sending on a
 receive-only channel fails to compile with `invalid operation: cannot send to receive-only channel`.
 **The sender closes.** Closing is a signal to receivers, never clean-up: an unclosed channel is
 garbage-collected like anything else. With several senders, a separate goroutine closes the channel after
 a `WaitGroup` says all of them are done.
 
-**Deadlock** (PDF p. 158). If every goroutine is blocked, the runtime stops the program:
+**Deadlock**. If every goroutine is blocked, the runtime stops the program:
 
 ```go
 func main() {
@@ -319,7 +317,7 @@ exit status 2
 The bracket says what the goroutine was waiting for. The detector fires only when *all* goroutines are
 stuck. In a server, a stuck goroutine just leaks silently (unit 8).
 
-**Patterns** (PDF p. 161–163). Two rules make them safe: whoever starts a goroutine arranges for it to end,
+**Patterns**. Two rules make them safe: whoever starts a goroutine arranges for it to end,
 and whoever sends on a channel closes it.
 
 - **Generator**: a function that returns `<-chan T` and fills it from a goroutine it starts.
@@ -358,7 +356,7 @@ block forever on their next send.
   channel needs a buffer of `len(replicas)` so the losers can still send and exit.
 
 If nothing needs to run *concurrently*, a range-over-func iterator (unit 9) is simpler than a channel
-generator and can't leak (PDF p. 162).
+generator and can't leak.
 
 ## Key points
 

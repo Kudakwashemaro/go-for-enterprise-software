@@ -6,7 +6,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Go does OOP: methods and interfaces · Composition and embedding · Interfaces in detail · Designing with interfaces: DI, mocking and SOLID |
-| **Crash course** | Section 7 pp. 109–118 (methods, embedding), Section 8 pp. 119–129 (interfaces) |
 | **Spec** | Method declarations; Method sets; Selectors; Method values; Method expressions; Struct types (embedded fields); Interface types; Type assertions; Type switches |
 | **Practice** | [README.md](README.md): 6 drills, Lab 4, Exercise 5, HW 2 |
 
@@ -23,7 +22,6 @@
 
 ## Read
 
-- Crash course pp. 109–129: every rule below has a longer example there. Run `crash-course/examples/07-structs/` and `crash-course/examples/08-interfaces/`.
 - [LGWT: Structs, methods & interfaces](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/structs-methods-and-interfaces): test-first `Shape` with `Area`, the same ground as section 1.
 - [Go by Example: Methods](https://gobyexample.com/methods), [Interfaces](https://gobyexample.com/interfaces) and [Struct embedding](https://gobyexample.com/struct-embedding): one screen each.
 - [Effective Go: Embedding](https://go.dev/doc/effective_go#embedding): how the standard library composes `io.ReadWriter` and `bufio.ReadWriter`.
@@ -35,7 +33,7 @@
 ## 1. Go does OOP: methods and interfaces
 
 Go has objects without classes. You declare a type, then attach **methods** to it anywhere in the same
-package. A method is a function with a *receiver* written before its name (PDF p. 109):
+package. A method is a function with a *receiver* written before its name:
 
 ```go
 package main
@@ -69,13 +67,13 @@ Output:
 
 - Any **defined type of your package** can have methods: structs, `float64`-based types, slice
   types, func types. You can't add methods to `int` or to another package's type: `cannot define new
-  methods on non-local type int` (PDF p. 110). Define your own type from it, or embed it.
+  methods on non-local type int`. Define your own type from it, or embed it.
 - The receiver is an ordinary named parameter (one or two letters by convention). There is no `this`,
   no static methods (use a package function) and no overloading.
 - **Value receiver** = the method gets a copy. **Pointer receiver** = it gets the original. `IncWrong`
-  compiles and silently does nothing, and neither the compiler nor vet warns you (PDF p. 110–111).
+  compiles and silently does nothing, and neither the compiler nor vet warns you.
 
-**Choosing a receiver** (PDF p. 111). Ask in this order:
+**Choosing a receiver**. Ask in this order:
 
 | Question | If yes |
 |----------|--------|
@@ -85,13 +83,13 @@ Output:
 | Is it a small value that acts like a number (`Point`, `Celsius`, `time.Time`)? | value |
 | Does any other method of the type need a pointer? | pointer for **all** of them, for one consistent method set |
 
-**Addressability** (PDF p. 111–112). `c.Inc()` on a `Counter` variable works because the compiler
+**Addressability**. `c.Inc()` on a `Counter` variable works because the compiler
 rewrites it to `(&c).Inc()`, but only when `c` is *addressable*: a variable, a slice element, or a field of
 an addressable struct. A map element (`m["a"].Inc()`) or a function result (`newCounter().Inc()`) isn't
 addressable, so you get `cannot call pointer method Inc on Counter`. Fix it by storing pointers
 (`map[string]*Counter`) or by copying out, calling, and storing back.
 
-**Method sets** (PDF p. 112–113) decide which interfaces a type implements:
+**Method sets** decide which interfaces a type implements:
 
 | Type | Method set |
 |------|-----------|
@@ -103,7 +101,7 @@ addressable, so you get `cannot call pointer method Inc on Counter`. Fix it by s
 So `Counter`'s method set is `{IncWrong}`, while `*Counter`'s is `{IncWrong, Inc}`. The call `c.Inc()`
 compiled only because `c` is addressable, not because `Counter` "has" `Inc`.
 
-**Method values and method expressions** (PDF p. 116–117). `p.String` without parentheses is a
+**Method values and method expressions**. `p.String` without parentheses is a
 function value with the receiver already bound. A value receiver is copied *at that moment*, and a
 pointer receiver saves the pointer. `Point.String` is a method expression, a function whose first
 parameter is the receiver:
@@ -141,16 +139,16 @@ Output:
 
 Method values are how you pass "this object's method" as a callback: `http.HandleFunc("/", srv.handleHome)`.
 
-**Constructors** (PDF p. 117–118). Go has none. It has two habits instead. First, make the zero value
+**Constructors**. Go has none. It has two habits instead. First, make the zero value
 useful: `var b strings.Builder` and `var mu sync.Mutex` work at once. Second, when a value needs
 checking, write `NewX(...) (*X, error)` and keep the fields unexported so other packages must go
 through it. Use a config struct instead of a long parameter list: `NewServer(Config{Port: 8080})`.
 
-**Interfaces, first look** (PDF p. 119–120). An interface lists methods. Any type whose method set
+**Interfaces, first look**. An interface lists methods. Any type whose method set
 contains them *implements* it, with no `implements` keyword:
 
 ```go
-type Shape interface { // fragment: crash-course/examples/08-interfaces/shape-interface has the full program
+type Shape interface { // fragment
 	Area() float64
 	Perimeter() float64
 }
@@ -169,12 +167,12 @@ With a `Circle` written the same way, `for _, s := range []Shape{Rect{3, 4}, Cir
 
 For a pointer-receiver type, write the check as `var _ Shape = (*Tri)(nil)`. A missing method is then
 reported at the type, `*Tri does not implement Shape (missing method Perimeter)`, and not in some
-distant caller (PDF p. 120).
+distant caller.
 
 ## 2. Composition and embedding
 
 A struct field with a type but no name is **embedded**. Its fields and methods are *promoted*: if
-`d.Animal.Name` is legal, so is `d.Name` (PDF p. 113). The field's own name is the type's name
+`d.Animal.Name` is legal, so is `d.Name`. The field's own name is the type's name
 (`Animal`, or `Mutex` for an embedded `*sync.Mutex`).
 
 ```go
@@ -218,13 +216,13 @@ Polly, 2 legs, flies | Polly, 2 legs
 
 - **Depth decides.** `x.f` picks the `f` at the shallowest depth. `Bird.Describe` (depth 0) shadows
   `Animal.Describe` (depth 1), which stays reachable by its full path. Two names at the same shallowest
-  depth make the selector *ambiguous*: `ambiguous selector p.ID`. Write `p.Person.ID` instead (PDF p. 114).
-- **Embedding is not inheritance** (PDF p. 114–115). A promoted method still runs with the embedded
+  depth make the selector *ambiguous*: `ambiguous selector p.ID`. Write `p.Person.ID` instead.
+- **Embedding is not inheritance**. A promoted method still runs with the embedded
   value as its receiver and never calls back into the outer type. Here `Derived.Hello()` prints
   `Hello from Base`, even though `Derived` declares its own `Name`. There are no virtual methods and no
   `super`, and a `Derived` is not a `Base`: you pass `d.Base`, not `d`. When you need "different types,
   same behaviour", use an interface.
-- **Go 1.27: literal keys may name promoted fields** (PDF p. 115–116). `Dog{Name: "Rex"}` above used to
+- **Go 1.27: literal keys may name promoted fields**. `Dog{Name: "Rex"}` above used to
   need `Dog{Animal: Animal{Name: "Rex"}}`. There are two limits, both compile errors:
 
   ```
@@ -273,13 +271,12 @@ bytes written: 27
 ```
 
 **Embedding interfaces in interfaces** combines method lists: `type ReadWriter interface { Reader;
-Writer }`. A value of the bigger interface can be assigned to the smaller one with no conversion
-(PDF p. 125–126).
+Writer }`. A value of the bigger interface can be assigned to the smaller one with no conversion.
 
 ## 3. Interfaces in detail
 
 **An interface value is a pair**: a *dynamic type* and a *dynamic value*. It is `nil` only when both are
-unset (PDF p. 120–122).
+unset.
 
 ```go
 package main
@@ -320,13 +317,13 @@ main.Rect     {3 4}  nil=false
 - Assigning a value **copies** it into the interface (the later `r.W = 100` doesn't show). Assigning a
   pointer shares.
 - `any` is `interface{}`, which every type satisfies. It switches off type checking, so use it only at real
-  boundaries such as `fmt` or JSON (PDF p. 122).
-- **Pointer receivers and interfaces** (PDF p. 122–123). `var b Shape = Square{2}` fails: `Square does
+  boundaries such as `fmt` or JSON.
+- **Pointer receivers and interfaces**. `var b Shape = Square{2}` fails: `Square does
   not implement Shape (method Area has pointer receiver)`. The interface would hold an unaddressable
   copy, so the method could never change your `Square`. The rule: if any method of `T` has a pointer
   receiver, store `*T` in interfaces.
 
-**Type assertions** get the concrete value back (PDF p. 123–124). `x.(T)` panics if it's wrong, and
+**Type assertions** get the concrete value back. `x.(T)` panics if it's wrong, and
 `v, ok := x.(T)` never panics. Asserting to an *interface* type asks "does the dynamic type have these
 methods?":
 
@@ -362,7 +359,7 @@ panic: interface conversion: interface {} is main.Celsius, not int
 exactly. Assertions to an interface power the **optional interface** pattern: the standard library checks
 `w.(http.Flusher)` or `r.(io.WriterTo)` and uses the extra method when it exists.
 
-**Type switches** (PDF p. 124–125) branch on the dynamic type:
+**Type switches** branch on the dynamic type:
 
 ```go
 package main
@@ -409,7 +406,7 @@ other: float64
 In a one-type case `v` has that type. In a multi-type case or `default` it keeps the guard's type
 (`any`). Cases are tried in order, and `fallthrough` isn't allowed.
 
-**The interfaces you'll meet everywhere** (PDF p. 126–128):
+**The interfaces you'll meet everywhere**:
 
 | Interface | Method | Used by |
 |-----------|--------|---------|
@@ -420,11 +417,11 @@ In a one-type case `v` has that type. In a multi-type case or `default` it keeps
 | `sort.Interface` | `Len`, `Less`, `Swap` | `sort.Sort`; new code uses `slices.SortFunc` |
 
 Trap: a `String` method on a *pointer* receiver is ignored when you print a *value*.
-`fmt.Println(acc)` prints `{Tariro 150}`, while `fmt.Println(&acc)` prints `Tariro: $150` (PDF p. 126–127).
+`fmt.Println(acc)` prints `{Tariro 150}`, while `fmt.Println(&acc)` prints `Tariro: $150`.
 `Read` fills as much of `p` as it can, may return `n > 0` *and* an error together, and signals the end with
 `io.EOF`.
 
-**The nil-pointer-in-an-interface trap** (PDF p. 129). An interface holding a nil pointer has a dynamic
+**The nil-pointer-in-an-interface trap**. An interface holding a nil pointer has a dynamic
 type, so it is *not* nil:
 
 ```go
@@ -438,7 +435,7 @@ func check(ok bool) error { // fragment: MyErr has func (e *MyErr) Error() strin
 ```
 
 `check(true) == nil` is `false`, and `%T` prints `*main.MyErr`. The fixed version ends with `return nil`
-and gives `true` and `<nil>` (full program: `crash-course/examples/08-interfaces/nil-interface-trap`).
+and gives `true` and `<nil>`.
 
 Rule: never return a typed nil pointer through an interface result. Write `return nil`, and declare
 locals as `var err error`.

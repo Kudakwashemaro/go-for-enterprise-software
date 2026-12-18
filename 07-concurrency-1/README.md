@@ -1,13 +1,12 @@
 # Unit 7 · Concurrency I: practice
 
-> Notes: [NOTES.md](NOTES.md) · Examples: `crash-course/examples/10-concurrency/` (`go-main-no-wait`, `waitgroup`, `unbuffered-blocking`, `buffered-close`, `channel-directions`, `deadlock`, `send-on-closed`, `select-timeout`, `select-default`, `select-nil-channel`, `pipeline`, `worker-pool`, `context-timeout`)
+> Notes: [NOTES.md](NOTES.md)
 
-Run every example with `-race`, from the `crash-course/` folder: `go run -race ./examples/10-concurrency/<name>`. **Every test in this
+Run the notes' programs with the race detector as you try them (`go run -race ./playground/<name>`). **Every test in this
 unit runs with `-race`**: `go test -race ./07-concurrency-1/...`. Tests are required for every task.
 
 ## 1. Predict → `answers.md`
 
-- **PDF 1–3:** p. 168.
 - **P1.** `ch := make(chan int); close(ch); v, ok := <-ch; fmt.Println(v, ok)`
 - **P2.**
   ```go
@@ -22,7 +21,7 @@ unit runs with `-race`**: `go test -race ./07-concurrency-1/...`. Tests are requ
   ```
 - **P3.** `var ch chan int; select { case v := <-ch: fmt.Println(v); default: fmt.Println("none") }`
 - **P4.** In `main`, with no other goroutine: `ch := make(chan int); ch <- 1; fmt.Println(<-ch)`. What happens, and what does the runtime print about goroutine 1?
-- **P5.** With the PDF's `gen` and `square` (p. 162): `for v := range square(square(gen(1, 2, 3))) { fmt.Print(v, " ") }`
+- **P5.** `gen(nums ...int) <-chan int` sends its arguments and closes the channel. `square(in <-chan int) <-chan int` sends the square of each value it receives, and closes when `in` is closed. What does `for v := range square(square(gen(1, 2, 3))) { fmt.Print(v, " ") }` print?
 - **P6.**
   ```go
   parent, cancel := context.WithCancel(context.Background())
@@ -31,6 +30,9 @@ unit runs with `-race`**: `go test -race ./07-concurrency-1/...`. Tests are requ
   cancel()
   fmt.Println(child.Err())
   ```
+- **P7.** In `main`, with no other goroutines: `ch := make(chan int, 2)`, then `ch <- 1`, `ch <- 2`, `ch <- 3` and `fmt.Println(<-ch)`. What happens, and why? *Hint:* count the free places in the buffer.
+- **P8.** A `for` loop holds a `select` with two cases, `case v := <-ch: fmt.Println(v)` and `case <-quit: return`. Once `ch` is closed, the loop uses a whole CPU core. Why, and what are two fixes? *Hint:* what does a receive from a closed channel do?
+- **P9.** Limit a receive from `results` to 2 seconds using a context instead of `time.After`. *Hint:* `context.WithTimeout` and its `Done` channel.
 
 ## 2. Break it → `_break/<name>/main.go`
 
@@ -143,15 +145,16 @@ Folder: `07-concurrency-1/lab6-search/`
 A concurrent text search. A substring search over a directory tree, with a pipeline inside.
 
 ```
-$ go run ./07-concurrency-1/lab6-search -w 4 'wg.Go' crash-course/examples/10-concurrency
-counter-fixed/main.go:26: wg.Go(c.Inc) // a method value: (&c).Inc
-counter-fixed/main.go:27: wg.Go(func() { a.Add(1) })
-sync-once/main.go:14: wg.Go(func() {
-waitgroup/main.go:24: // wg.Go (Go 1.25) does Add(1), go and defer Done() in one call.
-waitgroup/main.go:28: wg.Go(func() { lengths[i] = len(w) }) // each iteration has its own i and w
-worker-pool/main.go:24: wg.Go(func() {
-6 matches in 4 files (18 files searched)
+$ go run ./07-concurrency-1/lab6-search -w 4 'wg.Go' "$(go env GOROOT)/src/sync"
+example_test.go:30: wg.Go(func() {
+waitgroup.go:22: //	wg.Go(task1)
+waitgroup.go:23: //	wg.Go(task2)
+waitgroup_test.go:109: wg.Go(func() {
+waitgroup_test.go:137: wg.Go(func() {
+5 matches in 3 files (36 files searched)
 ```
+
+That run searched Go 1.27.1's own `sync` package; another Go version finds slightly different lines.
 
 Flags: `-w N` workers (default 4), `-max N` stop after N matches (0 = no limit), `-timeout D` (default 0 =
 none). Paths print relative to the directory you give. Lines are trimmed of leading and trailing space.

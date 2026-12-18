@@ -1,15 +1,14 @@
 # Unit 3 · Functions: practice
 
-> Notes: [NOTES.md](NOTES.md) · Examples: `crash-course/examples/06-functions/`, `crash-course/examples/04-control/defer-basics`
+> Notes: [NOTES.md](NOTES.md)
 
 Run every command from the workbook root. Make each built-in panic once (index, nil map, nil pointer,
-divide by zero) and read its stack trace, as the PDF suggests.
+divide by zero) and read its stack trace.
 
 ## 1. Predict → `answers.md`
 
 Write `03-functions/answers.md`: your prediction first, then what actually happened.
 
-- **PDF 1–4:** p. 101. Also **PDF p. 71, item 1** (defer order in a loop).
 - **P1.** `func f() (x int) { defer func() { x *= 2 }(); x = 1; return x + 1 }`. What does `f()` return?
 - **P2.** `i := 1; defer fmt.Println(i); i = 2`. What is printed when the function returns?
 - **P3.**
@@ -25,6 +24,11 @@ Write `03-functions/answers.md`: your prediction first, then what actually happe
 - **P4.** `func grow(s []int) { s = append(s, 4) }`. After `s := make([]int, 3, 10); grow(s)`, what do `len(s)` and `s[:4]` show?
 - **P5.** `a, b := counter(), counter(); a(); a(); fmt.Println(a(), b())`, with `counter` from the notes.
 - **P6.** `main` starts with `if r := recover(); r != nil { fmt.Println("recovered") }`, then calls `panic("boom")`. What happens?
+- **P7.** What does `for i := range 3 { defer fmt.Print(i) }; fmt.Print("go ")` print at the end of `main`? *Hint:* when do deferred calls run, in what order, and when is `i` evaluated?
+- **P8.** What does `func f() (n int) { defer func() { n++ }(); return 10 }` return? *Hint:* when does the deferred closure run relative to the assignment made by `return`?
+- **P9.** Write `average(nums ...float64) (float64, error)`, which returns an error for no arguments, and call it with a slice `xs`. *Hint:* `len(nums)`, and `xs...` at the call.
+- **P10.** After `func reset(s []int) { s = nil }` and `reset(data)`, is `data` nil? *Hint:* what does the parameter hold, a copy or the caller's variable?
+- **P11.** Write `makeAdder(n int) func(int) int` so that `makeAdder(5)(10)` is 15.
 
 ## 2. Break it → `_break/<name>/main.go`
 
@@ -208,12 +212,45 @@ words: 13, images: 2, links: /pens /ink
 
 **Explain:** In `walk`, why is it dangerous to write `append(path, i+1)` and pass the result to two different children? What does a full slice expression change?
 
-### ex4-calculator: Safe Calculator (crash-course Exercise 4)
+### ex4-calculator: Safe Calculator
 
-Folder: `03-functions/ex4-calculator/` · Spec: PDF pp. 197–200. Try it before reading the PDF's code.
+Folder: `03-functions/ex4-calculator/`
+
+Read calculations from standard input, one per line, and print each line with its result or an error.
+Bad input must never crash the program. A line has three parts separated by spaces: an integer, an
+operator and an integer. The operators are `+ - * / %` on `int`, `^` for a power with a non-negative
+exponent, and `dig`, where `a dig b` is digit number `b` of `a`, counting from 0 on the left. Save this
+as `playground/calc.txt`:
+
+```
+12 / 4
+7 % 0
+2 ^ 10
+3 x 4
+12 / four
+1234 dig 2
+1234 dig 9
+2 ^ -1
+6 * 7
+1 +
+```
+
+```
+$ go run ./03-functions/ex4-calculator < playground/calc.txt
+12 / 4       = 3
+7 % 0        error: division by zero
+2 ^ 10       = 1024
+3 x 4        error: unknown operator "x"
+12 / four    error: bad number: strconv.Atoi: parsing "four": invalid syntax
+1234 dig 2   = 3
+1234 dig 9   error: dig panicked: runtime error: index out of range [9] with length 4
+2 ^ -1       error: negative exponent -1
+6 * 7        = 42
+1 +          error: want: number operator number, got 2 fields
+```
 
 **Done when:**
-- [ ] Each input line is `int operator int`. Blank lines are skipped, and every other line prints its result or `error: …`, never crashing. The PDF's ten-line sample run matches exactly.
+- [ ] Each input line is `int operator int`. Blank lines are skipped, and every other line prints its result or `error: …`, never crashing. The ten-line sample run above matches exactly.
 - [ ] Operators `+ - * / % ^ dig` are function values of one type, `func(a, b int) (int, error)`, in a `map[string]…`. Short ones are literals; `power` and `digit` are named functions used as values.
 - [ ] Division or remainder by zero, a negative exponent, an unknown operator, a bad number and the wrong number of fields each return an error.
 - [ ] `dig` doesn't check its index. A deferred closure in `evaluate` recovers the panic into the named result `err`, so the line prints `error: dig panicked: …`.

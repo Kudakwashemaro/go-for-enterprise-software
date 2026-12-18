@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | database/sql fundamentals · Postgres with pgx, sqlc and migrations · Transactions, repositories and caching with Redis |
-| **Crash course** | not in the crash course |
 | **Practice** | [README.md](README.md): 3 drills, Lab 9 |
 
 ## Watch

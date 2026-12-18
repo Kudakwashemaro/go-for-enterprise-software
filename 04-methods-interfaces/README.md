@@ -1,14 +1,12 @@
 # Unit 4 · Methods and Interfaces: practice
 
-> Notes: [NOTES.md](NOTES.md) · Examples: `crash-course/examples/07-structs/` (method-basics … constructor-newx), `crash-course/examples/08-interfaces/` (shape-interface … nil-interface-trap)
+> Notes: [NOTES.md](NOTES.md)
 
 Run every command from the workbook root. Tests aren't required until unit 6, but most tasks here ask
 for one or two. Copy the table-driven shape from unit 0.
 
 ## 1. Predict → `answers.md`
 
-- **PDF 1–3:** p. 118 (receivers, method values, Go 1.27 promoted keys).
-- **PDF 1–2:** p. 134–135 (pointer receivers and interfaces; a type switch).
 - **P1.**
   ```go
   type C struct{ n int }
@@ -24,6 +22,11 @@ for one or two. Copy the table-driven shape from unit 0.
 - **P3.** `var x any = 3; s, ok := x.(string); fmt.Printf("%q %v\n", s, ok)`
 - **P4.** `type Inner struct{}` has `func (Inner) String() string { return "inner" }`, and `type Outer struct{ Inner; N int }`. What does `fmt.Println(Outer{N: 5})` print, and why?
 - **P5.** With `Inc` on a `*C` receiver: `d := C{}; inc := d.IncP; inc(); inc(); fmt.Println(d.n)`
+- **P6.** `Rect` has methods `Area() float64` and `Grow(f float64)`, which multiplies both sides by `f`. Which receiver kinds should they have? Then: why does `m := map[string]Rect{"a": {1, 2}}; m["a"].Grow(2)` not compile, and what are two fixes? *Hint:* what does `Grow`'s receiver need from `m["a"]`?
+- **P7.** `p := Point{1, 2}; f := p.String; p.X = 9; fmt.Println(f())`, where `String` has a value receiver and prints `(X,Y)`. *Hint:* when is the receiver of a method value evaluated?
+- **P8.** With `type Logger struct{ Prefix string }` and `type Service struct { Logger; Name string }`, write a Go 1.27 literal that sets the prefix to `"svc: "` and the name to `"users"`. If `Logger` had a method `Log` with a `*Logger` receiver, would `Service`'s method set contain it? *Hint:* the method-set rules for an embedded field in the notes.
+- **P9.** A `Logger` interface has one method, `Log(msg string)`. Type `FileLog` declares `func (f *FileLog) Log(msg string)`. Which of `var l Logger = FileLog{}` and `var l Logger = &FileLog{}` compiles, and why? *Hint:* method sets.
+- **P10.** Write `kind(x any) string`, which returns `"number"` for `int` and `float64`, `"text"` for `string`, and `"other"` otherwise. *Hint:* a type switch can list two types in one case.
 
 ## 2. Break it → `_break/<name>/main.go`
 
@@ -243,10 +246,22 @@ voucher GIFT50         used
 **Explain:** `Refund` asks `m.(Refunder)` at run time instead of putting `Refund` in `Method`. What does
 that buy you, and which standard-library interfaces work the same way?
 
-### ex5-shapes: Shapes (crash-course Exercise 5)
+### ex5-shapes: Shapes
 
-Folder: `04-methods-interfaces/ex5-shapes/` · Task: PDF p. 201 (try it before reading the PDF's solution
-on pp. 201–204).
+Folder: `04-methods-interfaces/ex5-shapes/`
+
+Work with geometric shapes through an interface. Put four shapes in a `[]Shape`, scale the polygon after
+adding it, sort the slice by area (smallest first), and print one line per shape with its area, perimeter
+and one detail that only the concrete type knows. End with the number of shapes and the total area. A run
+might look like this:
+
+```
+<coin> circle r=0.5    area        0.79   perimeter       3.14   diameter 1
+<door> rect 1x2        area        2.00   perimeter       6.00   aspect ratio 0.50
+<tile> rect 1.5x1.5    area        2.25   perimeter       6.00   a square
+<sail> polygon         area       24.00   perimeter      24.00   3 vertices
+4 shapes, total area 29.04
+```
 
 **Done when:**
 - [ ] `Shape` has `Area()` and `Perimeter()`; `Rect`, `Circle` and `Polygon` implement it (polygon area by the shoelace formula).

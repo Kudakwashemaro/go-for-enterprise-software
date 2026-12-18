@@ -7,6 +7,3 @@ GO7	Midterm Exam	06-testing/README.md#midterm-units-06-take-home
 GO7	HW 3: Testing in Depth	06-testing/README.md#hw3-csvstats-testing-in-depth-go7-hw-3
 GO7	testing/synctest	06-testing/NOTES.md#3-advanced-testing-fakes-golden-files-helpers
 GO7	Acceptance tests	06-testing/NOTES.md#3-advanced-testing-fakes-golden-files-helpers
-PDF	p214 External test package (Exercise 8)	06-testing/NOTES.md#1-testing
-PDF	p217 Table-driven tests, t.Run, Errorf vs Fatalf, t.Helper (Exercise 8)	06-testing/NOTES.md#1-testing
-PDF	p219 go test -run with a subtest name (Exercise 8)	06-testing/NOTES.md#1-testing

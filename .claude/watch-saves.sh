@@ -2,8 +2,7 @@
 # Prints one line, "SAVED <path>", each time a practice file is saved.
 # Claude runs this under its Monitor tool so every save reaches the chat.
 # Watched: *.go files and answers.md files. Ignored: hidden folders,
-# folders starting with "_" (break-it programs), playground/ and crash-course/
-# (the crash course's example programs, which are reading material, not tasks).
+# folders starting with "_" (break-it programs) and playground/.
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,7 +18,7 @@ declare -A last_reported
 
 list_changed() {
   find "$ROOT" -mindepth 1 \
-    \( -name '.*' -o -name '_*' -o -path "$ROOT/playground" -o -path "$ROOT/crash-course" \) -prune -o \
+    \( -name '.*' -o -name '_*' -o -path "$ROOT/playground" \) -prune -o \
     -type f \( -name '*.go' -o -name 'answers.md' \) -newer "$STAMP" -print
 }
 

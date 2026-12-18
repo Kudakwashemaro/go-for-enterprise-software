@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Arrays, slices and maps · Slices in detail · Structs, struct tags and JSON · Value vs reference semantics, pointers and nil · Regular expressions and text search |
-| **Crash course** | Section 5, pp. 72–86; Section 7, pp. 102–108 |
 | **Spec** | Array types; Slice types; Map types; Struct types; Pointer types; Composite literals; Index and Slice expressions; Appending to and copying slices; Address operators; Allocation |
 | **Practice** | [README.md](README.md): 4 drills, Lab 2, HW 1, Exercise 3 |
 
@@ -25,7 +24,6 @@
 
 ## Read
 
-- Crash course pp. 72–86 (arrays, slices, strings, maps) and pp. 102–108 (structs, pointers, `new`).
 - [LGWT: Arrays and slices](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/arrays-and-slices) and [LGWT: Maps](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/maps): the same ideas, test first.
 - [Go maps in action](https://go.dev/blog/maps): zero values, comma-ok, maps of slices, concurrency caveats.
 - [Go slices: usage and internals](https://go.dev/blog/slices-intro): the slice header, drawn.
@@ -38,14 +36,14 @@
 
 ## 1. Arrays, slices and maps
 
-**Arrays are values** (PDF p. 72). `[3]int` and `[4]int` are different types: the length is part of the
+**Arrays are values**. `[3]int` and `[4]int` are different types: the length is part of the
 type. An array variable holds its elements, so assignment and parameter passing copy all of them, and
 `==` compares contents. `[...]int{1, 2, 3}` lets the compiler count. Fixed arrays are rare in everyday
 Go. You'll meet them as map keys (`[32]byte` hashes) and inside slices.
 
-**A slice is a window onto an array** (PDF p. 73). It is a three-word header holding a pointer to an element,
+**A slice is a window onto an array**. It is a three-word header holding a pointer to an element,
 a length and a capacity. `arr[low:high]` shows elements `low` up to (not including) `high`. `make([]T, len,
-cap)` allocates a hidden array. Indexing checks the length, not the capacity (PDF p. 74).
+cap)` allocates a hidden array. Indexing checks the length, not the capacity.
 
 ```go
 // Arrays are values; a slice is a window onto an array.
@@ -79,9 +77,9 @@ Output:
 [7] 1 10
 ```
 
-A slice of slices is a grid. Each row is a separate slice, so rows may differ in length (PDF p. 78).
+A slice of slices is a grid. Each row is a separate slice, so rows may differ in length.
 
-**Maps** (PDF p. 80) are built in: `m[k] = v`, `m[k]`, `len(m)`, `delete(m, k)` and `clear(m)`. The key type
+**Maps** are built in: `m[k] = v`, `m[k]`, `len(m)`, `delete(m, k)` and `clear(m)`. The key type
 must be comparable, which rules out slices, maps and functions as keys. A missing key reads as the zero
 value, so `counts[w]++` needs no special case. When "absent" and "zero" differ, use comma-ok. Map order is
 random on purpose, so sort the keys when order matters. `fmt` sorts them for printing.
@@ -126,16 +124,16 @@ map[Kuda:24 Rufaro:19]
 
 Three map rules to know cold:
 
-- **Grouping is one line** (PDF p. 81). A missing key gives a nil slice, and `append` accepts nil.
-- **Structs and arrays make good composite keys** (PDF p. 82): `map[Point]int` needs no string
+- **Grouping is one line**. A missing key gives a nil slice, and `append` accepts nil.
+- **Structs and arrays make good composite keys**: `map[Point]int` needs no string
   concatenation. A map element is not addressable, though. `m["home"].X = 10` is a compile error, so
   read the value, change it and store it back. Or store pointers: `map[string]*Point`.
-- **A nil map reads like an empty one, but writing to it panics** (PDF p. 82–83):
+- **A nil map reads like an empty one, but writing to it panics**:
   `panic: assignment to entry in nil map`. Always `make` the map or use a literal first.
 
-**Strings, `[]byte` and `[]rune`** (PDF p. 78). A string is immutable bytes, by convention UTF-8. `len` counts
+**Strings, `[]byte` and `[]rune`**. A string is immutable bytes, by convention UTF-8. `len` counts
 bytes, and `s[i:j]` cuts at byte offsets, even in the middle of a character. Converting to `[]byte` or
-`[]rune` copies. To build a string piece by piece, use `strings.Builder`, not `+=` in a loop (PDF p. 79–80).
+`[]rune` copies. To build a string piece by piece, use `strings.Builder`, not `+=` in a loop.
 
 ```go
 // Strings are immutable bytes; []byte and []rune are mutable copies.
@@ -172,11 +170,11 @@ Café cafe café
 item0;item1;item2; a-b
 ```
 
-**Composite literals drop inner types** (PDF p. 83): `[]Point{{1, 2}, {3, 4}}`, `map[string]Point{"o": {0, 0}}`,
-and index keys in arrays (`[128]bool{'a': true}`). **The `slices` and `maps` packages** (PDF p. 84) replace
+**Composite literals drop inner types**: `[]Point{{1, 2}, {3, 4}}`, `map[string]Point{"o": {0, 0}}`,
+and index keys in arrays (`[128]bool{'a': true}`). **The `slices` and `maps` packages** replace
 most hand-written loops. `slices.Sort`, `Index`, `Contains`, `SortFunc` (with `cmp.Compare` and `cmp.Or` for
-"by length, then A–Z"), `slices.Sorted(maps.Keys(m))`, `maps.Clone`. The built-ins `len`, `cap`, `make`,
-`append`, `copy`, `delete`, `clear`, `min` and `max` are summarised on PDF p. 85.
+"by length, then A–Z"), `slices.Sorted(maps.Keys(m))`, `maps.Clone`. The built-ins for collections are `len`, `cap`,
+`make`, `append`, `copy`, `delete`, `clear`, `min` and `max`.
 
 ```go
 // fragment
@@ -194,14 +192,14 @@ fmt.Println(pts, vowels['e'], words, slices.Index(words, "kiwi"))
 
 Draw the header and the array on paper before you trust your intuition. Four rules cover almost every bug.
 
-1. **Slicing never copies** (PDF p. 74). Every slice of one array sees the same elements.
-2. **`append` writes into spare capacity** (PDF p. 74–75). If the slice has room, `append` overwrites whatever
+1. **Slicing never copies**. Every slice of one array sees the same elements.
+2. **`append` writes into spare capacity**. If the slice has room, `append` overwrites whatever
    another slice shows there. If it has none, it moves to a new, larger array. Either way, always assign the
-   result: `s = append(s, x)`. A bare `append(s, x)` is a compile error (PDF p. 76). Growth sizes are an
-   implementation detail: on go1.27.1 the capacity goes 0 → 4 → 8 → 16 → 32 for `[]int` (PDF p. 75–76).
+   result: `s = append(s, x)`. A bare `append(s, x)` is a compile error. Growth sizes are an
+   implementation detail: on go1.27.1 the capacity goes 0 → 4 → 8 → 16 → 32 for `[]int`.
    Never depend on that.
 3. **`a[low:high:max]` caps the capacity**, so the next append must copy and can't trample the original.
-4. **`copy(dst, src)` copies `min(len(dst), len(src))` elements** and never grows `dst` (PDF p. 76). For an
+4. **`copy(dst, src)` copies `min(len(dst), len(src))` elements** and never grows `dst`. For an
    independent duplicate use `slices.Clone`.
 
 ```go
@@ -247,7 +245,7 @@ true false 0 0
 [1]
 ```
 
-**nil vs empty** (PDF p. 77). Both have length 0, range and append the same, and print as `[]`. They differ only
+**nil vs empty**. Both have length 0, range and append the same, and print as `[]`. They differ only
 for `s == nil`, `%#v`, and encoders: `encoding/json` writes `null` for nil and `[]` for empty. Test "no
 elements" with `len(s) == 0`, and return nil for "nothing found".
 
@@ -301,15 +299,15 @@ Output:
 
 ## 3. Structs, struct tags and JSON
 
-**A struct is a sequence of named fields** (PDF p. 102). Give it a name with `type Point struct{ X, Y int }`.
+**A struct is a sequence of named fields**. Give it a name with `type Point struct{ X, Y int }`.
 A struct value contains its fields directly, so assignment copies every field. A slice, map or pointer field
 copies only its header, and the copy shares the data. Prefer **keyed literals**: they say what each value
-means, and they keep compiling when a field is added (PDF p. 103). `go vet` flags unkeyed literals of other
+means, and they keep compiling when a field is added. `go vet` flags unkeyed literals of other
 packages' structs.
 
-**Comparing structs** (PDF p. 103). `==` compares field by field when every field is comparable, so a
+**Comparing structs**. `==` compares field by field when every field is comparable, so a
 comparable struct can be a map key. A struct containing a slice, map or function can't use `==`; compare it
-field by field with `slices.Equal`. **Anonymous structs** (PDF p. 104) are the usual shape of test tables:
+field by field with `slices.Equal`. **Anonymous structs** are the usual shape of test tables:
 `[]struct{ in, want string }{...}`.
 
 ```go
@@ -348,7 +346,7 @@ map[{3 4}:2]
 2 Go
 ```
 
-**Field tags** (PDF p. 104–105) are strings the language ignores and libraries read through reflection.
+**Field tags** are strings the language ignores and libraries read through reflection.
 `encoding/json` uses the `json` key:
 
 | Tag | Effect |
@@ -406,11 +404,11 @@ integer cents (`int64`), never `float64`.
 
 ## 4. Value vs reference semantics, pointers and nil
 
-**Pointers** (PDF p. 105). `&x` gives the address of the variable `x`. `*p` is the variable `p` points to, and
-`p.X` is shorthand for `(*p).X` on a struct (PDF p. 107). There is no pointer arithmetic: `p++` is a compile
-error (PDF p. 106). Returning the address of a local variable is safe, because escape analysis moves it to the
-heap (PDF p. 108). `new(T)` makes a zero `T`, and since Go 1.26 `new(expr)` makes a variable holding a value:
-`new(3)` is an `*int`. That is handy for optional fields (PDF p. 108).
+**Pointers**. `&x` gives the address of the variable `x`. `*p` is the variable `p` points to, and
+`p.X` is shorthand for `(*p).X` on a struct. There is no pointer arithmetic: `p++` is a compile
+error. Returning the address of a local variable is safe, because escape analysis moves it to the
+heap. `new(T)` makes a zero `T`, and since Go 1.26 `new(expr)` makes a variable holding a value:
+`new(3)` is an `*int`. That is handy for optional fields.
 
 ```go
 // Pointers: & takes an address, * follows it, p.X means (*p).X.
@@ -495,8 +493,7 @@ recovered: assignment to entry in nil map
 ```
 
 The sixth kind, a nil channel, blocks forever on send and receive (unit 7). Dereferencing a nil pointer is
-Go's `NullPointerException`: `panic: runtime error: invalid memory address or nil pointer dereference`
-(PDF p. 107). Read the trace from the top. The first frame in your own file is where it happened. Only
+Go's `NullPointerException`: `panic: runtime error: invalid memory address or nil pointer dereference`. Read the trace from the top. The first frame in your own file is where it happened. Only
 pointer-ish types can be nil. A `Point` variable never can, which is a good reason to use values where you
 can.
 
@@ -616,7 +613,7 @@ it escapes for you.
 
 <details><summary>Answers</summary>
 
-1. `a` is `[1 2 3 9]` and `b` is `[2 3 9]`: `b` had capacity 3, so `append` wrote into `a[3]` (PDF p. 86). Write `a[1:3:3]` to cap the capacity.
+1. `a` is `[1 2 3 9]` and `b` is `[2 3 9]`: `b` had capacity 3, so `append` wrote into `a[3]`. Write `a[1:3:3]` to cap the capacity.
 2. Map elements aren't addressable. Read, change and store back (`p := m["home"]; p.X = 10; m["home"] = p`), or store pointers (`map[string]*Point`).
 3. No. The field is unexported, and `encoding/json` only sees exported fields, whatever the tag says.
 4. Only the change to element 0: both headers point at the same array. The caller's header still has the old length, so the appended value is invisible to it; that's why functions that grow a slice return it.

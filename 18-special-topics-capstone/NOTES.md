@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Interpreters in Go: lexing · Interpreters in Go: parsing and evaluation · unsafe, cgo, WebAssembly and the runtime · Capstone: designing a microservice system · Final review and parting thoughts |
-| **Crash course** | p. 181 (package unsafe); the rest is not in the crash course |
 | **Spec** | Package unsafe; Size and alignment guarantees |
 | **Practice** | [README.md](README.md): 2 drills, Lab 13, the Capstone, the Final |
 
@@ -29,7 +28,7 @@
 - [Pratt Parsers: Expression Parsing Made Easy](https://journal.stuffwithstuff.com/2011/03/19/pratt-parsers-expression-parsing-made-easy/) (Bob Nystrom).
 - [Writing An Interpreter In Go](https://interpreterbook.com/) (Thorsten Ball's book, paid) or [Crafting Interpreters](https://craftinginterpreters.com/) (free online): either one takes Lab 13 much further.
 - [go/ast](https://pkg.go.dev/go/ast): Go's own syntax tree, in the standard library.
-- Crash course p. 181 and the spec's [Package unsafe](https://go.dev/ref/spec#Package_unsafe); [pkg unsafe](https://pkg.go.dev/unsafe).
+- The spec's [Package unsafe](https://go.dev/ref/spec#Package_unsafe) and [pkg unsafe](https://pkg.go.dev/unsafe).
 - [cgo docs](https://pkg.go.dev/cmd/cgo), [C? Go? Cgo!](https://go.dev/blog/cgo), the [cgo wiki](https://go.dev/wiki/cgo).
 - [Go wiki: WebAssembly](https://go.dev/wiki/WebAssembly), [WASI support in Go](https://go.dev/blog/wasi), [Extensible Wasm applications with Go](https://go.dev/blog/wasmexport), [wazero](https://wazero.io/).
 - [A Guide to the Go Garbage Collector](https://go.dev/doc/gc-guide), [runtime/metrics](https://pkg.go.dev/runtime/metrics), [Diagnostics](https://go.dev/doc/diagnostics).
@@ -77,7 +76,7 @@ func (l *lexer) next() token {
 ```
 
 Lexing `let x = 2 + 3;` printed `3:"let" 2:"x" 4:"=" 1:"2" 4:"+" 1:"3" 4:";"` (kinds 1 INT, 2 IDENT,
-3 LET, 4 OP). The lexer works on `[]rune`, so names may be any Unicode letter, as in Go itself (PDF p. 10).
+3 LET, 4 OP). The lexer works on `[]rune`, so names may be any Unicode letter, as in Go itself.
 
 **Pike's state functions.** For languages with modes, such as templates with text outside `{{ }}` and code
 inside, Rob Pike's talk models the lexer as a state machine whose states are *functions that return the
@@ -216,12 +215,12 @@ The walk printed `binary -`, `binary *`, `ident price`, `binary +`, `ident rate`
 
 ## 3. unsafe, cgo, WebAssembly and the runtime
 
-**unsafe** (PDF p. 181) is a package built into the compiler that steps outside the type system. The
+**unsafe** is a package built into the compiler that steps outside the type system. The
 spec warns that a package using it "must be vetted manually for type safety and may not be portable".
 
 - Three functions are harmless and tell you about memory layout: `unsafe.Sizeof`, `unsafe.Alignof` and
   `unsafe.Offsetof`. They are compile-time constants for fixed-size types. Unit 10 used them to shrink
-  structs by reordering fields (PDF pp. 182–183).
+  structs by reordering fields.
 - `unsafe.Pointer` converts between any pointer types and to and from `uintptr`.
 - Since Go 1.20, `unsafe.String`, `unsafe.StringData`, `unsafe.Slice`, `unsafe.SliceData` and
   `unsafe.Add` cover the legitimate uses without the arithmetic:

@@ -1,6 +1,6 @@
 # Unit 5 · Errors, Packages and Modules: practice
 
-> Notes: [NOTES.md](NOTES.md) · Examples: `crash-course/examples/08-interfaces/` (errors-basics, custom-error, wrap-is-as, errors-join, must-panic), `crash-course/examples/11-packages/`
+> Notes: [NOTES.md](NOTES.md)
 
 In this workbook the module is `practice`, so a package in `05-errors-packages-modules/d2-todo/todo/`
 is imported as `practice/05-errors-packages-modules/d2-todo/todo`. Run every command from the workbook
@@ -8,8 +8,6 @@ root, except in Lab 5, which is its own pair of modules.
 
 ## 1. Predict → `answers.md`
 
-- **PDF 3–4:** p. 135 (the typed-nil error; `%w` versus `%v`).
-- **PDF 1, 2 and 4:** pp. 184–185 (initialization order, exported names, `log.Fatal` and `defer`).
 - **P1.**
   ```go
   err := fmt.Errorf("a: %w", fmt.Errorf("b: %w", io.EOF))
@@ -19,6 +17,24 @@ root, except in Lab 5, which is its own pair of modules.
 - **P3.** `fmt.Println(errors.Join(nil, nil) == nil)`, then `fmt.Println(errors.Join(errors.New("x"), nil))`
 - **P4.** `var ErrA = errors.New("a")` at package level. What does `errors.Is(errors.New("a"), ErrA)` return?
 - **P5.** `defer fmt.Println("bye"); os.Exit(0)`: what is printed?
+- **P6.** A function is declared `func open(name string) error` and ends with `var e *OpenError; …; return e`. Callers report failures even when nothing failed. Why, and what is the fix? *Hint:* draw the interface value that is returned.
+- **P7.** `err := fmt.Errorf("save: %w", os.ErrPermission)`. What do `err == os.ErrPermission` and `errors.Is(err, os.ErrPermission)` return? What changes if the format uses `%v`? *Hint:* which of the two looks through wrapping?
+- **P8.** In what order are these package-level variables initialized, and what are their values? *Hint:* find the variable with no uninitialized dependencies first.
+  ```go
+  var x = y * 2
+  var y = z + 1
+  var z = 1
+  ```
+- **P9.** Which of these package-level names are exported: `Name`, `name`, `_Name`, `Äpfel`, `αβ`, `Ω`? *Hint:* the rule asks about a Unicode upper-case letter.
+- **P10.** This program never prints `cleanup`. Why? *Hint:* what does `log.Fatal` call?
+  ```go
+  func main() {
+  	defer fmt.Println("cleanup")
+  	if err := work(); err != nil {
+  		log.Fatal(err)
+  	}
+  }
+  ```
 
 ## 2. Break it → `_break/<name>/...`
 
@@ -238,10 +254,13 @@ fx v0.1.0 (go1.27.1)
 **Explain:** `cli` checks `errors.AsType[*rates.UnknownCurrencyError]` but `errors.Is(err, cli.ErrUsage)`.
 Why a typed error in one place and a sentinel in the other?
 
-### ex8-bank: Bank Package (crash-course Exercise 8, part 1)
+### ex8-bank: Bank Package
 
-Folder: `05-errors-packages-modules/ex8-bank/` · Task: PDF p. 213. Its import path here is
-`practice/05-errors-packages-modules/ex8-bank/bank` (the PDF says `gocrash/...`).
+Folder: `05-errors-packages-modules/ex8-bank/` · Import path: `practice/05-errors-packages-modules/ex8-bank/bank`
+
+Write a real two-package program: a library package `bank` and a demo program that imports it. An
+`Account` holds an owner and a balance in cents, in unexported fields, so other packages can change the
+money only through its methods.
 
 ```
 05-errors-packages-modules/ex8-bank/

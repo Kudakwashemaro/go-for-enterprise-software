@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Basic types, constants and operators · Strings, bytes and runes · Control flow and declarations · Formatted and file I/O |
-| **Crash course** | Section 1 pp. 13–22 · Section 2 pp. 23–38 · Section 3 pp. 39–54 · Section 4 pp. 55–69 (range over functions, p. 60, is unit 9; `defer`, p. 70, is unit 3) |
 | **Spec** | Lexical elements; Constants; Variables; Types; Properties of types and values; Expressions (operators, conversions); Statements; Blocks; Declarations and scope |
 | **Practice** | [README.md](README.md): 9 drills, Lab 1, Exercises 1 and 2 |
 
@@ -22,8 +21,6 @@
 
 ## Read
 
-- Crash course pp. 13–69: the long version of everything below, with a runnable program for each rule
-  in `crash-course/examples/01-first/`, `02-lexical/`, `03-types/` and `04-control/`.
 - [LGWT: Integers](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/integers) and [Iteration](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/iteration): two short test-first chapters, the second with your first benchmark.
 - Go by Example, one screen each: [Values](https://gobyexample.com/values), [Variables](https://gobyexample.com/variables), [Constants](https://gobyexample.com/constants), [Strings and Runes](https://gobyexample.com/strings-and-runes), [For](https://gobyexample.com/for), [If/Else](https://gobyexample.com/if-else), [Switch](https://gobyexample.com/switch), [String Formatting](https://gobyexample.com/string-formatting), [Reading Files](https://gobyexample.com/reading-files), [Writing Files](https://gobyexample.com/writing-files), [Line Filters](https://gobyexample.com/line-filters).
 - [Go blog: Constants](https://go.dev/blog/constants): why untyped constants behave like exact numbers.
@@ -36,24 +33,23 @@
 ### The words of the language
 
 The compiler first cuts source into **tokens**: identifiers, keywords, operators and punctuation, and
-literals. The longest valid token wins, so `x<-1` is `x`, `<-`, `1` (PDF p. 24). Comments are `//` to
+literals. The longest valid token wins, so `x<-1` is `x`, `<-`, `1`. Comments are `//` to
 the end of the line or `/* … */`, which doesn't nest. A comment directly above a declaration is its
-doc comment, which `go doc` shows (PDF p. 23).
+doc comment, which `go doc` shows.
 
 **Semicolons are inserted for you** at the end of a line whose last token is an identifier, a literal,
-`break continue fallthrough return`, `++ --` or `) ] }` (PDF p. 24). Two consequences:
+`break continue fallthrough return`, `++ --` or `) ] }`. Two consequences:
 
 - `{` must stay on the line of `func`, `if`, `for` or `switch`. On the next line, a semicolon is inserted before it.
 - A multi-line list needs a trailing comma, and a continued expression must break *after* an operator:
   `total := 1 +` then `2` on the next line.
 
-**Identifiers** are a letter (Unicode letters and `_` count) followed by letters and digits
-(PDF p. 25). Use mixedCaps, never `user_count`. An upper-case first letter exports the name (unit 5).
+**Identifiers** are a letter (Unicode letters and `_` count) followed by letters and digits. Use mixedCaps, never `user_count`. An upper-case first letter exports the name (unit 5).
 `int`, `len`, `true` and `nil` are *predeclared* identifiers, not keywords, so you *can* shadow them.
-Don't. Go has 25 **keywords**, about half as many as Java: no `class`, `while`, `try` or `this` (PDF p. 26).
-New **operators** for a Java programmer: `:=`, `&^` (AND NOT), `<-` (channels), `~` (generics). Gone: `?:`, `>>>`, `instanceof` (PDF p. 27).
+Don't. Go has 25 **keywords**, about half as many as Java: no `class`, `while`, `try` or `this`.
+New **operators** for a Java programmer: `:=`, `&^` (AND NOT), `<-` (channels), `~` (generics). Gone: `?:`, `>>>`, `instanceof`.
 
-**Literals** (PDF pp. 27–29):
+**Literals**:
 
 | Kind | Examples | Watch out |
 |------|----------|-----------|
@@ -82,12 +78,12 @@ func main() {
 }
 ```
 
-- `x := v` must declare at least one *new* variable on its left. Otherwise you get `no new variables on left side of :=` (PDF p. 39).
+- `x := v` must declare at least one *new* variable on its left. Otherwise you get `no new variables on left side of :=`.
 - Every variable starts at its type's **zero value**: `false`, `0`, `""`, or `nil` for pointers, slices,
-  maps, channels, functions and interfaces. Arrays and structs are zeroed field by field (PDF p. 40).
+  maps, channels, functions and interfaces. Arrays and structs are zeroed field by field.
   Go has no "uninitialized variable" errors, and good types make the zero value useful.
 - Tuple assignment evaluates every right-hand value first, so `a, b = b, a` swaps without a temporary
-  variable. `_` takes a value and discards it (PDF p. 41).
+  variable. `_` takes a value and discards it.
 
 ### The basic types
 
@@ -100,18 +96,18 @@ func main() {
 | `complex64`, `complex128` | `real(c)`, `imag(c)` |
 | `string` | immutable bytes, normally UTF-8 (section 2 below) |
 
-`int` and `int64` are *different types*, even where both are 64 bits (PDF p. 42).
+`int` and `int64` are *different types*, even where both are 64 bits.
 
 ### Constants and iota
 
-A constant is a compile-time value: a literal, a `const` name or a constant expression (PDF p. 31).
+A constant is a compile-time value: a literal, a `const` name or a constant expression.
 Constants are **untyped** until used. An untyped constant takes whatever type the context needs, as long as
 the value fits, so `const n = 10` can initialize an `int`, a `float64` and a `byte`. Where no type is asked
 for, it gets its default type: `bool`, `rune`, `int`, `float64`, `complex128` or `string`. Untyped
-numeric constants are **exact**, with no size limit. Only a *typed* result must fit (PDF p. 33).
+numeric constants are **exact**, with no size limit. Only a *typed* result must fit.
 
 `iota` is the line index inside one `const ( … )` block, starting at 0. A line with no expression repeats
-the previous line's type and expression with the new `iota` (PDF p. 34):
+the previous line's type and expression with the new `iota`:
 
 ```go
 // Untyped constants, iota, bit flags and exact constant arithmetic.
@@ -158,16 +154,14 @@ true
 ```
 
 The enum idiom is a defined type plus an `iota` block. Nothing stops `Weekday(42)`, so validate values
-that come from outside. A `String()` method makes `fmt` print names (a preview of unit 4, PDF p. 37).
-A typed constant is never converted for you: `const limit int32 = 100; var t int64 = limit` fails
-(PDF p. 32).
+that come from outside. A `String()` method makes `fmt` print names (a preview of unit 4).
+A typed constant is never converted for you: `const limit int32 = 100; var t int64 = limit` fails.
 
 ### Defined types, assignability and conversions
 
 `type Celsius float64` **defines** a new type with the same underlying type. `type C = float64` is an
-**alias**, just another name (PDF p. 44). A value is assignable only between identical types, with a few
-exceptions: an untyped constant that fits, `nil` for reference types, and an interface it implements
-(PDF p. 46). Operators other than shifts and comparisons need identical operand types. So
+**alias**, just another name. A value is assignable only between identical types, with a few
+exceptions: an untyped constant that fits, `nil` for reference types, and an interface it implements. Operators other than shifts and comparisons need identical operand types. So
 `price * count` with a `float64` and an `int` is an error, and you write the conversion `T(x)` yourself:
 
 ```go
@@ -188,10 +182,10 @@ string(rune(65)), strconv.Itoa(65) // "A" "65"
 strconv.ParseFloat(" 3.5", 64)     // 0 and an error: parsers don't trim spaces
 ```
 
-Conversions of *variables* never fail at run time, and they never report overflow (PDF p. 47). A
+Conversions of *variables* never fail at run time, and they never report overflow. A
 *constant* must fit, so `uint8(300)` and `int(2.5)` are compile errors. `string(n)` on an `int` gives the
 character with that code point, not digits. `go vet` flags it, and `strconv.Itoa`, `strconv.Atoi` and
-`strconv.ParseFloat` are what you want (PDF pp. 48–50). Every parse returns `(value, error)`: check the
+`strconv.ParseFloat` are what you want. Every parse returns `(value, error)`: check the
 error.
 
 ### Operators
@@ -210,20 +204,20 @@ math.Abs(a+b-0.3) < 1e-9   // true: compare floats with a tolerance
 "Zebra" < "apple"          // true: byte order, upper case first
 ```
 
-- **Arithmetic** (PDF p. 50): integer `/` truncates toward zero. Dividing by a zero *variable* panics
+- **Arithmetic**: integer `/` truncates toward zero. Dividing by a zero *variable* panics
   (`integer divide by zero`), and dividing by a zero constant doesn't compile. Precedence, tightest first:
   `* / % << >> & &^`, then `+ - | ^`, then comparisons, then `&&`, then `||`.
-- **Bits** (PDF p. 51): `^x` is Java's `~x`. `>>` keeps the sign for signed types, so Go has no `>>>`.
-- **Overflow** (PDF p. 52) wraps silently at run time, in a defined way (unlike C). In constants it's a compile error.
-- **Comparison and floats** (PDF p. 53): strings compare byte by byte. Compare floats with a tolerance.
+- **Bits**: `^x` is Java's `~x`. `>>` keeps the sign for signed types, so Go has no `>>>`.
+- **Overflow** wraps silently at run time, in a defined way (unlike C). In constants it's a compile error.
+- **Comparison and floats**: strings compare byte by byte. Compare floats with a tolerance.
   Float division by zero gives `±Inf` or `NaN`, and `NaN != NaN`. **Never store money in a float**: use `int64` cents.
 
 ## 2. Strings, bytes and runes
 
 A `string` is an immutable sequence of **bytes**, usually UTF-8, where one character takes one to four
 bytes. `len(s)` counts bytes, `s[i]` is a `byte` (`uint8`), and `for i, r := range s` decodes UTF-8 and
-gives the byte offset and the **rune** (`int32` code point) (PDF p. 43, p. 57). A rune literal like `'é'` is
-just a number, 233 (PDF p. 29).
+gives the byte offset and the **rune** (`int32` code point). A rune literal like `'é'` is
+just a number, 233.
 
 ```go
 // A string is read-only bytes, usually UTF-8; range decodes runes.
@@ -260,11 +254,11 @@ C:\new\table 1 2
 ```
 
 - The offsets jump (1 → 3, 8 → 11) because `é` is 2 bytes and `世` is 3. Invalid UTF-8 decodes as
-  U+FFFD and `range` moves on one byte (PDF p. 58).
+  U+FFFD and `range` moves on one byte.
 - `s[0] = 'H'` doesn't compile, because strings are immutable. Build a new string, or convert to
-  `[]byte`/`[]rune`, change the copy and convert back (PDF p. 44).
+  `[]byte`/`[]rune`, change the copy and convert back.
 - **Interpreted** `"…"` literals process escapes. **Raw** `` `…` `` literals don't, can span lines and
-  suit regexps, Windows paths, JSON and SQL (PDF p. 29).
+  suit regexps, Windows paths, JSON and SQL.
 - Count characters with `utf8.RuneCountInString`. Index characters through `[]rune(s)`. Classify them
   with `unicode.IsLetter`, `IsDigit`, `IsSpace`, `IsUpper` and `ToUpper`.
 
@@ -302,12 +296,12 @@ Moving between forms: `[]byte(s)`, `[]rune(s)` and `string(b)` copy. `string(run
 then the type, so a complicated type reads in order. That's the point of the *Declaration syntax* blog.
 
 **if** needs no parentheses and always needs braces. It may start with one simple statement, whose
-variables live only in the `if` and its `else` branches (PDF p. 55). `if v, err := f(); err != nil { … }` is
+variables live only in the `if` and its `else` branches. `if v, err := f(); err != nil { … }` is
 the most common line in Go.
 
-**for** is the only loop (PDF p. 56): `for init; cond; post {}`, `for cond {}` (the while loop), `for {}`
+**for** is the only loop: `for init; cond; post {}`, `for cond {}` (the while loop), `for {}`
 (forever, until `break` or `return`) and `for i := range n {}` (0 to n−1, Go 1.22). **range** also walks
-arrays, slices, strings, maps and channels (PDF p. 57):
+arrays, slices, strings, maps and channels:
 
 | Range over | 1st value | 2nd value |
 |------------|-----------|-----------|
@@ -321,7 +315,7 @@ The value variable is a copy, so to change elements write `for i := range s { s[
 expression is evaluated once, so appending inside the loop doesn't lengthen it.
 
 **switch** runs the first matching case and stops. There is no `break` to write and no automatic fall-
-through (PDF p. 62). A case may list several values, and cases may be any expressions. With no switch
+through. A case may list several values, and cases may be any expressions. With no switch
 expression it switches on `true`, which is the idiomatic `if-else` chain:
 
 ```go
@@ -344,7 +338,7 @@ if n, err := strconv.Atoi(input); err != nil { // n and err live only in the if/
 }
 ```
 
-**Labels, break, continue, fallthrough, goto** (PDF pp. 64–66). `break` ends the innermost `for`, `switch`
+**Labels, break, continue, fallthrough, goto**. `break` ends the innermost `for`, `switch`
 or `select`. `continue` starts the next iteration of the innermost `for`. Put a label on an outer loop
 (`Search: for …`) and `break Search` or `continue Search` acts on it. Watch out: **`break` inside a
 `switch` leaves only the switch**, so the loop around it runs on, and you need a labelled break to stop
@@ -352,7 +346,7 @@ the loop. An unused label is a compile error. `fallthrough` runs the next clause
 its case*, and it's rare. `goto` can't jump over a variable declaration or into a block, and you'll only
 meet it in generated code.
 
-**Each iteration has its own loop variable** (Go 1.22, PDF p. 61). Closures created in a loop capture
+**Each iteration has its own loop variable** (Go 1.22). Closures created in a loop capture
 different variables. Old code that writes `i := i` inside a loop was working around the pre-1.22 behaviour:
 
 ```go
@@ -369,7 +363,7 @@ for _, p := range prints {
 ### Blocks, scope and the shadowing bug
 
 A name's **scope** is set by the block it is declared in: universe (`int`, `len`), package, file (imports),
-function, the implicit blocks of `if`, `for`, `switch` and each `case`, and explicit `{ }` (PDF p. 67). A local
+function, the implicit blocks of `if`, `for`, `switch` and each `case`, and explicit `{ }`. A local
 name's scope starts at the *end* of its declaration, so inside a block `x := x + 1` builds a new `x` from
 the outer one. An inner declaration **shadows** the outer name until the block ends:
 
@@ -386,7 +380,7 @@ if x := 10; x > 5 { // the if's own block
 fmt.Println(x) // main's x
 ```
 
-**The classic bug** (PDF p. 68): `:=` in an inner block always declares *new* variables, so the outer
+**The classic bug**: `:=` in an inner block always declares *new* variables, so the outer
 ones never change:
 
 ```go
@@ -402,15 +396,14 @@ return port, err // still 8080 and nil, even for "80x"
 
 The fix is `=` instead of `:=` inside the block. `go vet` does **not** catch this. The compiler only
 catches the case where a bare `return` meets a shadowed named result: `result parameter err not in scope
-at return` (PDF p. 69).
+at return`.
 
 ## 4. Formatted and file I/O
 
-**Printing** (PDF p. 13). `Println` puts spaces between operands and ends the line. `Print` adds a space
+**Printing**. `Println` puts spaces between operands and ends the line. `Print` adds a space
 only between two operands that are *both* non-strings, and never ends the line. `Printf` fills `%` verbs in
 order. Each has an `S` form that returns a string and an `F` form that writes to any `io.Writer`, such as
-`os.Stderr` or a file (PDF p. 16). `+` never turns a number into text: `"age: " + 36` is a compile error
-(PDF p. 14).
+`os.Stderr` or a file. `+` never turns a number into text: `"age: " + 36` is a compile error.
 
 ```go
 // Print, Println and Printf; widths, flags and the S and F variants.
@@ -447,7 +440,7 @@ x 1 true
 to standard error: Kuda scored 87%
 ```
 
-The verbs you'll use every day (PDF pp. 14–15):
+The verbs you'll use every day:
 
 | Verb | Shows | Verb | Shows |
 |------|-------|------|-------|
@@ -457,14 +450,14 @@ The verbs you'll use every day (PDF pp. 14–15):
 | `%t` | bool | `%p` | pointer |
 
 A number after `%` is a minimum width, `-` pads on the right, `0` pads with zeros, and `.n` is the
-precision. Widths count runes, not bytes (PDF p. 16). A mismatched verb prints `%!d(string=ten)` instead
+precision. Widths count runes, not bytes. A mismatched verb prints `%!d(string=ten)` instead
 of crashing. `go vet` catches it first (unit 0).
 
-**Reading input** (PDF pp. 18–19). `bufio.NewScanner(os.Stdin)` reads a line per `Scan()`. `Scan` returns
+**Reading input**. `bufio.NewScanner(os.Stdin)` reads a line per `Scan()`. `Scan` returns
 `false` at the end of input *or* on an error, so check `Err()` after the loop. Lines over 64 KiB stop the
 scanner with `token too long` unless you call `in.Buffer`. `in.Split(bufio.ScanWords)` scans words instead.
 **Arguments** are in `os.Args` (all strings; `os.Args[0]` is the program). Use the `flag` package for real
-options (PDF p. 19). Exit codes: write problems to `os.Stderr` and call `os.Exit(2)` for bad usage or
+options. Exit codes: write problems to `os.Stderr` and call `os.Exit(2)` for bad usage or
 `os.Exit(1)` for failure. (`go run` reports a non-zero status as `exit status N`.)
 
 **Files.** `os.ReadFile` and `os.WriteFile` handle a whole file at once. `os.Open` gives an `*os.File` to

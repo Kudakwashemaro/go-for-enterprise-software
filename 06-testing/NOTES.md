@@ -8,7 +8,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Testing · Coverage, fuzzing and property tests · Advanced testing: fakes, golden files, helpers · Midterm review |
-| **Crash course** | Not covered as a section. Exercise 8 walks through tests, pp. 214, 217–219 |
 | **Spec** | none (testing is the `go` tool and package `testing`) |
 | **Practice** | [README.md](README.md): 5 drills, HW 3, Midterm (units 0–6) |
 
@@ -24,7 +23,6 @@
 
 ## Read
 
-- Crash course pp. 214, 217–219: the bank tests. They cover an external test package, a table with `t.Run`, `t.Helper`, and `-run` with a subtest name.
 - [Blog: Using Subtests and Sub-benchmarks](https://go.dev/blog/subtests): `t.Run`, naming, and shared setup.
 - [Blog: Testable Examples in Go](https://go.dev/blog/examples): `ExampleXxx` functions that are both tests and documentation.
 - [Blog: The cover story](https://go.dev/blog/cover): how `go test -cover` instruments code, and what the number means.
@@ -50,7 +48,7 @@ program. In it:
 | `func BenchmarkXxx(b *testing.B)` | a benchmark (section 3, and unit 10) |
 | `func TestMain(m *testing.M)` | optional setup and teardown around the whole package's tests |
 
-`t.Errorf` records a failure and carries on; `t.Fatalf` records it and stops *this* test (PDF p. 217). Use
+`t.Errorf` records a failure and carries on; `t.Fatalf` records it and stops *this* test. Use
 `Fatal` when the next lines would be meaningless: a nil result, a failed setup.
 
 **Table-driven tests with subtests.** This is the Go house style. You write a slice of cases and one
@@ -88,7 +86,7 @@ ok  	scratch/slug	0.004s
 ```
 
 - Spaces in subtest names become `_`. `-run` takes a regular expression per `/`-separated level,
-  unanchored, so `-run TestMake/empty` also runs a case named `empty title` (PDF p. 219).
+  unanchored, so `-run TestMake/empty` also runs a case named `empty title`.
 - The failure message names the call, the input, what you got and what you wanted:
   `Make("x") = "y", want "z"`. You should be able to fix the bug from the message alone.
 - Compare slices with `slices.Equal`, maps with `maps.Equal`, and structs with `==` when they are
@@ -97,7 +95,7 @@ ok  	scratch/slug	0.004s
 
 **Internal or external test package.** `package slug` in `slug_test.go` sees unexported names (a white-box
 test). `package slug_test` in the same folder sees only the exported API, like any importer, and is the
-better default for public packages (PDF p. 214).
+better default for public packages.
 
 **Examples are tests and documentation.** An example in `package slug_test` shows up in `go doc` and on
 pkg.go.dev, and `go test` fails it if the printed output changes:

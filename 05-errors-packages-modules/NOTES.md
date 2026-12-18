@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Error handling · Packages and modules · Building programs and project layout |
-| **Crash course** | p. 100 (errors intro), Section 8 pp. 130–135 (errors), Section 11 pp. 169–179 (packages, modules, initialization, os.Exit) |
 | **Spec** | Errors; Run-time panics; Packages; Source file organization; Import declarations; Exported identifiers; Package initialization; Program initialization and execution |
 | **Practice** | [README.md](README.md): 4 drills, Lab 5, Exercise 8 |
 
@@ -24,7 +23,6 @@
 
 ## Read
 
-- Crash course p. 100, pp. 130–135 and pp. 169–179. Run `crash-course/examples/08-interfaces/` (errors-basics … must-panic) and `crash-course/examples/11-packages/`.
 - [Go blog: Errors are values](https://go.dev/blog/errors-are-values): Rob Pike on programming *with* errors instead of around them.
 - [Go blog: Working with Errors in Go 1.13](https://go.dev/blog/go1.13-errors): `%w`, `Is`, `As` and when to wrap.
 - [Go blog: Error handling and Go](https://go.dev/blog/error-handling-and-go): the original conventions, still true.
@@ -38,7 +36,7 @@
 
 ## 1. Error handling
 
-**Errors are values** (PDF p. 100, 130). `error` is a predeclared interface with one method,
+**Errors are values**. `error` is a predeclared interface with one method,
 `Error() string`, and `nil` means "no error". The conventions every Go codebase follows:
 
 - A function that can fail returns `error` as its **last** result. The other results mean something only
@@ -105,7 +103,7 @@ true id
 ```
 
 - `==` and `err.(*T)` only see the **outer** layer. `errors.Is`, `errors.As` and `errors.AsType` walk
-  the whole chain (PDF p. 131–133).
+  the whole chain.
 - **`%w` or `%v`?** Wrap with `%w` when callers may need the cause; it becomes part of your API. Use
   `%v` to hide an internal detail you might change. `fmt.Errorf("x: %w", "text")`, with a non-error
   argument, compiles, but vet catches it.
@@ -152,7 +150,7 @@ fetch prices: dial: timed out | retry? true
 
 `net.Error` uses this pattern: every network error answers `Timeout()`.
 
-**errors.Join** (PDF p. 133) combines errors into one. Its message has one line per error, and `Is`/`As`
+**errors.Join** combines errors into one. Its message has one line per error, and `Is`/`As`
 look inside each. It returns `nil` if every input is `nil`, which makes it the tool for validation:
 
 ```go
@@ -207,14 +205,14 @@ true true
 3. **Log it**, and only at the top (in `main`, or once per request), never "log and return". Logging and
    returning prints the same failure several times with less context each time.
 
-**When to panic instead** (PDF p. 134). Panic only when the *program* is wrong, not the input. That
+**When to panic instead**. Panic only when the *program* is wrong, not the input. That
 covers an impossible `default` in a switch over your own enum, and `MustX` helpers on values written in
 the source (`regexp.MustCompile`, `template.Must`). A library should never let a panic cross its API.
 Recover at boundaries such as one HTTP request (unit 3's `recover`), and return errors everywhere else.
 
 ## 2. Packages and modules
 
-**A package is a directory** (PDF p. 169). All `.go` files in it share one `package` clause and see each
+**A package is a directory**. All `.go` files in it share one `package` clause and see each
 other's top-level names without imports. Three names are in play:
 
 | Name | Example | Comes from |
@@ -227,7 +225,7 @@ Name packages for what they *provide* (`money`, `invoice`, `auth`), never `util`
 `models`. Callers write the package name every time, so `money.Parse` beats `money.ParseMoney`. Put a
 doc comment (`// Package money ...`) above the clause in one file.
 
-**Exported identifiers** (PDF p. 171). A name is exported if it starts with an upper-case letter and is
+**Exported identifiers**. A name is exported if it starts with an upper-case letter and is
 declared at package level, or is a field or method name. That one rule replaces `public` and `private`,
 and the unit of privacy is the package. Unexported fields plus a constructor are how a package protects
 its invariants. Using them from outside fails clearly:
@@ -237,7 +235,7 @@ cannot refer to unexported field cents in struct literal of type money.Amount
 a.cents undefined (cannot refer to unexported field cents)
 ```
 
-**Import declarations** (PDF p. 172–174):
+**Import declarations**:
 
 | Form | Use for |
 |------|---------|
@@ -258,12 +256,12 @@ package scratch/brk/cycle/a
 Break a cycle by moving what both need into a third package, or by making one side depend on an
 interface it declares itself (unit 4's "the consumer owns the interface").
 
-**internal/** (PDF p. 175–176). A package under `…/internal/…` can be imported only from the tree rooted
+**internal/**. A package under `…/internal/…` can be imported only from the tree rooted
 at the parent of `internal`. Anything else gets
 `use of internal package example.com/shop/money/internal/round not allowed`. Large modules put most
 code under `internal/` and export a small, deliberate API.
 
-**Modules** (PDF p. 174–175). A module is a tree of packages versioned together, with `go.mod` at its root:
+**Modules**. A module is a tree of packages versioned together, with `go.mod` at its root:
 
 ```
 module github.com/you/shop      ← the prefix of every import path inside
@@ -316,7 +314,7 @@ Inside a workspace, name the module folders in patterns (`go test ./rates/... ./
 in the `go.work` folder reports "directory prefix . does not contain modules listed in go.work". Set
 `GOWORK=off` to build as if the workspace didn't exist. Teams usually don't commit `go.work`.
 
-**Package initialization** (PDF p. 176–177). Before `main`, every package-level variable is initialized
+**Package initialization**. Before `main`, every package-level variable is initialized
 in **dependency order** (not source order), then every `init()` runs in source order:
 
 ```go
@@ -352,14 +350,14 @@ main: total = 15
 `var a = b; var b = a` is rejected with `initialization cycle for a`. A package may have many `init`
 functions, and nobody can call them.
 
-**Program initialization** (PDF p. 178–179). Packages are initialized one at a time, each exactly once,
+**Program initialization**. Packages are initialized one at a time, each exactly once,
 and every package after all the packages it imports. Since Go 1.21 independent packages go in
 import-path order. Initialization is eager: every package in the binary is initialized before `main`
 starts. So keep `init` small and infallible, and prefer explicit setup functions that return errors.
 
 ## 3. Building programs and project layout
 
-**Program execution and os.Exit** (PDF p. 179). When `main` returns, the program exits with status 0,
+**Program execution and os.Exit**. When `main` returns, the program exits with status 0,
 without waiting for other goroutines. `os.Exit(n)` ends it *at once*: **deferred calls don't run**. So does
 `log.Fatal`, which calls `os.Exit(1)`. The fix, used by almost every Go command, is to put the program in
 `run`, which returns an error, and keep `main` to a few lines:

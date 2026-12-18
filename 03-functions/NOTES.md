@@ -8,7 +8,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Functions, parameters and defer · Closures and higher-order functions · Recursion and tree recursion · Program design: Hog in Go |
-| **Crash course** | Section 6, pp. 87–99; p. 70 (defer basics) |
 | **Spec** | Function declarations; Function types; Function literals; Calls; Passing arguments to `...` parameters; Return statements; Defer statements; Handling panics; Run-time panics |
 | **Practice** | [README.md](README.md): 4 drills, Lab 3, Exercise 4, Project 1 (Hog) |
 
@@ -24,7 +23,6 @@
 
 ## Read
 
-- Crash course p. 70 (defer basics) and pp. 87–99 (Section 6); p. 101 has its practice questions.
 - [Go by Example: Functions](https://gobyexample.com/functions), [Multiple return values](https://gobyexample.com/multiple-return-values), [Variadic functions](https://gobyexample.com/variadic-functions), [Closures](https://gobyexample.com/closures), [Recursion](https://gobyexample.com/recursion), [Defer](https://gobyexample.com/defer), [Panic](https://gobyexample.com/panic) and [Recover](https://gobyexample.com/recover): one short program each.
 - [Defer, Panic, and Recover](https://go.dev/blog/defer-panic-and-recover): the three rules of `defer`, from the Go blog.
 - [Codewalk: First-class functions in Go](https://go.dev/doc/codewalk/functions/): a dice game built from function values. Read it before Project 1.
@@ -34,19 +32,18 @@
 
 ## 1. Functions, parameters and defer
 
-**Declarations** (PDF p. 87). The form is `func name(params) results { body }`. Types come after names,
+**Declarations**. The form is `func name(params) results { body }`. Types come after names,
 `a, b int` shares a type, and several results go in parentheses. The caller takes them with `q, r :=` and
 drops one with `_`. There is no overloading and there are no default parameter values. A function with
 results must end in a *terminating statement*. An `if … else if` without a final `else` doesn't count, so
-the compiler reports `missing return` even when you can see every case returns (PDF p. 88).
+the compiler reports `missing return` even when you can see every case returns.
 
-**Named results** (PDF p. 88) are local variables that start at zero, and a bare `return` returns them. Name
-results to document them (`lo, hi int`), but return explicitly in anything longer than a few lines (PDF
-p. 89). Named results are *required* when a deferred function must change a result (below).
+**Named results** are local variables that start at zero, and a bare `return` returns them. Name
+results to document them (`lo, hi int`), but return explicitly in anything longer than a few lines. Named results are *required* when a deferred function must change a result (below).
 
-**Variadic parameters** (PDF p. 89). The last parameter may be `...T`, which is a `[]T` inside the function.
+**Variadic parameters**. The last parameter may be `...T`, which is a `[]T` inside the function.
 `f()` passes nil. `f(xs...)` passes your slice itself, with the same backing array, so the function can
-change your elements (PDF p. 90).
+change your elements.
 
 ```go
 // Multiple results, named results, and variadic parameters.
@@ -87,7 +84,7 @@ port 8080 true
 0 6 15
 ```
 
-**Arguments are passed by value** (PDF p. 93–94). Each parameter is a new variable holding a copy. An `int` or
+**Arguments are passed by value**. Each parameter is a new variable holding a copy. An `int` or
 array is copied whole. A slice copies its header, so element writes show in the caller but an `append`
 changes only the callee's header. A map shares its entries. To change a caller's variable of any type, pass a
 pointer. That is why a function that grows a slice must return it, as `append` does.
@@ -103,7 +100,7 @@ grow(s)
 fmt.Println(s, len(s)) // [99 2 3] 3
 ```
 
-**defer** (PDF p. 70). `defer` schedules a call for when the surrounding function returns: by `return`, by
+**defer**. `defer` schedules a call for when the surrounding function returns: by `return`, by
 falling off the end, or by panicking. Deferred calls run last-in, first-out. The function and its arguments
 are evaluated *at the `defer` statement*; only the call waits. A deferred closure reads variables when it
 finally runs.
@@ -137,7 +134,7 @@ deferred 1
 deferred 0
 ```
 
-Three uses (PDF p. 94–96):
+Three uses:
 
 - **Cleanup on every path.** Check the error first, then defer the release:
   `f, err := os.Open(p); if err != nil { return err }; defer f.Close()`. Every later return closes `f`.
@@ -180,18 +177,17 @@ readConfig "/no/such.toml": open /no/such.toml: no such file or directory
 
 - **Not in a loop.** A `defer` belongs to the function, not the loop body. A thousand files opened in a loop
   stay open until the function returns. Move the body into its own function, a named one or
-  `func() { … }()`, so each iteration's defers run at the end of that iteration (PDF p. 96).
+  `func() { … }()`, so each iteration's defers run at the end of that iteration.
 
-**panic and recover** (PDF p. 96–99). A panic stops the current function, runs its deferred calls, then its
+**panic and recover**. A panic stops the current function, runs its deferred calls, then its
 caller's, up the stack. If nothing recovers, the program prints the value and a stack trace and exits with
 status 2. The runtime panics on index out of range, nil map writes, nil pointer dereferences, integer
-division by zero and failed type assertions. **Read a trace from the top** (PDF p. 97): the first line says
+division by zero and failed type assertions. **Read a trace from the top**: the first line says
 what happened, `goroutine 1 [running]:` follows, then frames innermost-first, each a function and then a
 `file:line`. The first frame in your own file is where to look.
 
-`recover()` stops a panic only when a deferred function calls it *directly* (PDF p. 98). Called anywhere
-else, including from a helper the deferred function calls, it returns nil and the panic carries on (PDF
-p. 99). The one idiomatic use is turning a panic into an error at a boundary you own: a request handler, a
+`recover()` stops a panic only when a deferred function calls it *directly*. Called anywhere
+else, including from a helper the deferred function calls, it returns nil and the panic carries on. The one idiomatic use is turning a panic into an error at a boundary you own: a request handler, a
 plugin call, a calculator line.
 
 ```go
@@ -234,9 +230,9 @@ the goroutine that panicked.
 
 ## 2. Closures and higher-order functions
 
-**Functions are values** (PDF p. 90). A function type such as `func(int, int) int` describes every function
+**Functions are values**. A function type such as `func(int, int) int` describes every function
 with that signature. Variables, parameters, results and map values can hold functions. The zero value is
-nil, calling a nil function panics, and function values compare only with nil (PDF p. 91). A map from names
+nil, calling a nil function panics, and function values compare only with nil. A map from names
 to functions is a compact dispatch table, and Exercise 4 is built on one.
 
 ```go
@@ -277,7 +273,7 @@ unknown operator ^
 main.binOp true
 ```
 
-**Closures** (PDF p. 91–92). A function literal may use the variables around it, and it *shares* them, not
+**Closures**. A function literal may use the variables around it, and it *shares* them, not
 copies of their values. It sees later changes, its own changes are seen outside, and the variables live as
 long as the closure does. Each call to `counter` makes a new `n`, so two counters are independent. Since Go
 1.22 every loop iteration has its own loop variable, so closures made in a loop capture different values.
@@ -399,7 +395,7 @@ srv := NewServer(":8080", WithTimeout(time.Second)) // srv.timeout is 1s
 
 ## 3. Recursion and tree recursion
 
-**Recursion** (PDF p. 92–93). A function may call itself, and it needs a base case. A function *literal* can't
+**Recursion**. A function may call itself, and it needs a base case. A function *literal* can't
 refer to itself through `:=` in the same statement (`undefined: fib`), because a local name's scope starts
 after its declaration. Declare first with `var fib func(int) int`, then assign. Goroutine stacks grow as
 needed, so moderate depth is fine, but Go has no tail-call elimination: very deep linear recursion should be
@@ -579,7 +575,7 @@ folder. Reach for those when a problem asks for them, not before.
 
 <details><summary>Answers</summary>
 
-1. 11. `return 10` sets `n` to 10, then the deferred closure increments it, then `f` returns (PDF p. 101).
+1. 11. `return 10` sets `n` to 10, then the deferred closure increments it, then `f` returns.
 2. When `xs` has spare capacity, `append` writes into the shared array (past the caller's length). The caller's `len` never changes: it has its own header.
 3. `1`, because the argument was evaluated at the `defer` statement. The closure version prints `2`, because it reads `i` when it runs.
 4. The scope of `fib` begins after the declaration, so the literal can't see it. Declare first with `var fib func(int) int`, then assign.

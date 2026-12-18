@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Mechanical sympathy · Benchmarking · Profiling, tracing, escape analysis and the GC · Static analysis, linting and vulnerability scanning |
-| **Crash course** | not in the crash course (struct layout and `unsafe.Sizeof` are on PDF p. 181) |
 | **Practice** | [README.md](README.md): 4 drills, HW 4 |
 
 ## Watch
@@ -64,8 +63,7 @@ everyday Go:
   loop over them. Values are contiguous; pointers send the CPU somewhere else for each element.
 - Keep hot fields together, and keep the data you scan small.
 
-**Struct layout has padding.** Each field is aligned to its own size, so field order changes the size
-(PDF p. 181 covers `unsafe.Sizeof` and `Offsetof`):
+**Struct layout has padding.** Each field is aligned to its own size, so field order changes the size:
 
 ```go
 // Field order changes a struct's size: the compiler pads to keep each field aligned.

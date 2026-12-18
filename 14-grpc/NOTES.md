@@ -7,7 +7,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Protocol Buffers and buf · gRPC services: unary, streaming, interceptors, deadlines · gRPC-Gateway, REST interop and API versioning |
-| **Crash course** | not in the crash course (builds on units 7, 11 and 13) |
 | **Practice** | [README.md](README.md): 2 drills, Lab 10 (gRPC), HW 5 (A gRPC Service) |
 
 ## Watch

@@ -1,9 +1,10 @@
 # Unit 0 · Workflow: practice
 
-> Notes: [NOTES.md](NOTES.md) · Examples: `crash-course/examples/00-setup/`, `crash-course/examples/01-first/hello`, `args`, `unicode-source`
+> Notes: [NOTES.md](NOTES.md)
 
 Run every command from the workbook root (the folder with `go.mod`) unless a task says otherwise.
-First run `cd crash-course && go run ./examples/00-setup/check-setup` once. It checks your Go install.
+First check your tools once: `go version` should say `go1.27` or later, and `staticcheck -version` should
+print a version.
 
 ## 1. Predict → `answers.md`
 

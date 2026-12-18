@@ -1,17 +1,14 @@
 # Go for Enterprise Software
 
 A 19-unit Go course (units 0–18) that follows the GO7 structure, from a first program to production
-systems. Units 0–9 condense *Go Crash Course [Study Notes]* and cite its pages. Units 10–18 go past it:
-performance, HTTP, databases, production APIs, gRPC, events, cloud-native deployment, distributed
-systems and a capstone. Every unit has notes (watch, read, learn) and practice tasks with a "Done when"
+systems. Units 0–9 cover the language and its tools. Units 10–18 go into production work: performance,
+HTTP, databases, production APIs, gRPC, events, cloud-native deployment, distributed systems and a
+capstone. Every unit has notes (watch, read, learn) and practice tasks with a "Done when"
 checklist, and Claude, running in VS Code, offers to mark each task you save.
 
 - **Read it online:** [kudakwashem.is-a.dev/courses/go](https://kudakwashem.is-a.dev/courses/go)
 - **Course notes (PDF):** [go-for-enterprise-software.pdf](https://github.com/Kudakwashemaro/go-for-enterprise-software/releases/latest/download/go-for-enterprise-software.pdf). Every
   unit's notes and practice in one file, plus a video index and a coverage map.
-- **Crash course (PDF):** [go-crash-course.pdf](https://github.com/Kudakwashemaro/go-for-enterprise-software/releases/latest/download/go-crash-course.pdf). The deep reference for units
-  0–9: when a note feels short, open the page it cites. Its example programs are in
-  [`crash-course/`](crash-course/).
 - **Licence:** the notes are CC BY 4.0 and the code is MIT. See [Licence](#licence).
 
 ## Get started
@@ -52,33 +49,31 @@ with `_` (your break-it programs) and the `playground/` folder, so experiments t
 
 ## Units
 
-| # | Folder | Topics | Crash course | Graded work |
-|---|--------|--------|--------------|-------------|
-| 0 | `00-workflow/` | Why Go, the toolchain, a first real program | pp. 1–12, 17, 20 | Lab 0 |
-| 1 | `01-basics/` | Types, constants, operators, strings and runes, control flow, formatted and file I/O | Sections 1–4 | Lab 1, Ex 1 Grades, Ex 2 Units |
-| 2 | `02-composite-data/` | Arrays, slices, maps, structs and JSON, pointers, nil, regex, text templates | Section 5, pp. 102–108 | Lab 2, HW 1 Text Processing, Ex 3 Word Frequency |
-| 3 | `03-functions/` | Functions, defer/panic/recover, closures, recursion, program design | Section 6 | Lab 3, Ex 4 Safe Calculator, **Project 1 Hog** |
-| 4 | `04-methods-interfaces/` | Methods, composition, interfaces in detail, DI, mocking, SOLID | pp. 109–129 | Lab 4, HW 2 Designing with Interfaces, Ex 5 Shapes |
-| 5 | `05-errors-packages-modules/` | Errors, packages, modules, workspaces, building, project layout | pp. 100, 130–135, Section 11 | Lab 5, Ex 8 Bank Package |
-| 6 | `06-testing/` | Subtests, examples, coverage, fuzzing, property tests, fakes, golden files, synctest, acceptance tests | — | HW 3 Testing in Depth, **Midterm** |
-| 7 | `07-concurrency-1/` | Goroutines, channels, select, context, channel patterns | Section 10 | Lab 6 |
-| 8 | `08-concurrency-2/` | Worker pools, WaitGroup, rate limits, mutex/atomic, memory model, race detector, errgroup, scheduler | pp. 155, 167 | Ex 7 Worker Pool, **Project 2 Crawler and Log Pipeline** |
-| 9 | `09-generics-iterators-reflection/` | Generics, iterators, reflection, embed, iota, init, build tags | Section 9, pp. 60, 180 | Lab 7, Ex 6 Generic Collections |
-| 10 | `10-performance/` | Mechanical sympathy, benchmarks, pprof, traces, escape analysis, GC, PGO, linting, govulncheck | — | HW 4 Performance |
-| 11 | `11-networking-http/` | HTTP client and server, TCP/UDP, routing, middleware, templates, WebSockets, CLIs | — | Lab 8, **Project 3 Bitcask KV Store** |
-| 12 | `12-data-layer/` | database/sql, pgx, sqlc, goose migrations, transactions, repositories, Redis | — | Lab 9 |
-| 13 | `13-production-apis/` | Config, slog, graceful shutdown, validation, RFC 9457, pagination, JWT, argon2, rate limits, OpenAPI | — | **Project 4 Production REST API** |
-| 14 | `14-grpc/` | Protobuf and buf, unary and streaming RPCs, interceptors, deadlines, gRPC-Gateway | — | Lab 10, HW 5 A gRPC Service |
-| 15 | `15-event-driven/` | NATS JetStream, Kafka, outbox, idempotency, retries, sagas | — | Lab 11 |
-| 16 | `16-cloud-native/` | Docker, Kubernetes, probes, OpenTelemetry, Prometheus, CI/CD, Cobra, operators | — | Lab 12, HW 6 Kubernetes Tooling |
-| 17 | `17-distributed-systems/` | MIT 6.5840: MapReduce, RPC, GFS, replication, Raft, linearizability, transactions, Spanner | — | **Project 5 MapReduce and Raft** |
-| 18 | `18-special-topics-capstone/` | Interpreters, unsafe, cgo, WebAssembly, runtime, microservice design | p. 181 | Lab 13, **Capstone**, **Final** |
-| | `playground/` | Scratch space, never marked | | |
+| # | Folder | Topics | Graded work |
+|---|--------|--------|-------------|
+| 0 | `00-workflow/` | Why Go, the toolchain, a first real program | Lab 0 |
+| 1 | `01-basics/` | Types, constants, operators, strings and runes, control flow, formatted and file I/O | Lab 1, Ex 1 Grades, Ex 2 Units |
+| 2 | `02-composite-data/` | Arrays, slices, maps, structs and JSON, pointers, nil, regex, text templates | Lab 2, HW 1 Text Processing, Ex 3 Word Frequency |
+| 3 | `03-functions/` | Functions, defer/panic/recover, closures, recursion, program design | Lab 3, Ex 4 Safe Calculator, **Project 1 Hog** |
+| 4 | `04-methods-interfaces/` | Methods, composition, interfaces in detail, DI, mocking, SOLID | Lab 4, HW 2 Designing with Interfaces, Ex 5 Shapes |
+| 5 | `05-errors-packages-modules/` | Errors, packages, modules, workspaces, building, project layout | Lab 5, Ex 8 Bank Package |
+| 6 | `06-testing/` | Subtests, examples, coverage, fuzzing, property tests, fakes, golden files, synctest, acceptance tests | HW 3 Testing in Depth, **Midterm** |
+| 7 | `07-concurrency-1/` | Goroutines, channels, select, context, channel patterns | Lab 6 |
+| 8 | `08-concurrency-2/` | Worker pools, WaitGroup, rate limits, mutex/atomic, memory model, race detector, errgroup, scheduler | Ex 7 Worker Pool, **Project 2 Crawler and Log Pipeline** |
+| 9 | `09-generics-iterators-reflection/` | Generics, iterators, reflection, embed, iota, init, build tags | Lab 7, Ex 6 Generic Collections |
+| 10 | `10-performance/` | Mechanical sympathy, benchmarks, pprof, traces, escape analysis, GC, PGO, linting, govulncheck | HW 4 Performance |
+| 11 | `11-networking-http/` | HTTP client and server, TCP/UDP, routing, middleware, templates, WebSockets, CLIs | Lab 8, **Project 3 Bitcask KV Store** |
+| 12 | `12-data-layer/` | database/sql, pgx, sqlc, goose migrations, transactions, repositories, Redis | Lab 9 |
+| 13 | `13-production-apis/` | Config, slog, graceful shutdown, validation, RFC 9457, pagination, JWT, argon2, rate limits, OpenAPI | **Project 4 Production REST API** |
+| 14 | `14-grpc/` | Protobuf and buf, unary and streaming RPCs, interceptors, deadlines, gRPC-Gateway | Lab 10, HW 5 A gRPC Service |
+| 15 | `15-event-driven/` | NATS JetStream, Kafka, outbox, idempotency, retries, sagas | Lab 11 |
+| 16 | `16-cloud-native/` | Docker, Kubernetes, probes, OpenTelemetry, Prometheus, CI/CD, Cobra, operators | Lab 12, HW 6 Kubernetes Tooling |
+| 17 | `17-distributed-systems/` | MIT 6.5840: MapReduce, RPC, GFS, replication, Raft, linearizability, transactions, Spanner | **Project 5 MapReduce and Raft** |
+| 18 | `18-special-topics-capstone/` | Interpreters, unsafe, cgo, WebAssembly, runtime, microservice design | Lab 13, **Capstone**, **Final** |
+| | `playground/` | Scratch space, never marked | |
 
-The crash course's own example programs are in `crash-course/examples/NN-topic/`, a module of their own.
-Run one from that folder: `cd crash-course && go run ./examples/01-first/hello`. Every video the units
-link to is also listed in
-`.claude/reference/videos.tsv` and in Appendix A of the course document.
+Every video the units link to is also listed in `.claude/reference/videos.tsv` and in Appendix A of the
+course document.
 
 ## Order of work
 
@@ -89,7 +84,7 @@ units 0–9, read the matching chapter of [the Go spec](https://go.dev/ref/spec)
 
 ## What's in a unit
 
-**`NOTES.md`** has a header table (GO7 topics, crash-course pages, spec chapters, practice), then
+**`NOTES.md`** has a header table (GO7 topics, spec chapters, practice), then
 **Watch** (★ means watch first), **Read**, one section per GO7 lecture topic, **Key points**, and
 **Check yourself**, with the answers folded at the end.
 
@@ -99,8 +94,8 @@ units 0–9, read the matching chapter of [the Go spec](https://go.dev/ref/spec)
    it in `playground/` and correct yourself.
 2. **Break it → `_break/` and `answers.md`.** Cause each listed error on purpose, one program per
    folder (`NN-unit/_break/<name>/main.go`), and paste the exact message into `answers.md`.
-3. **Build (marked).** Drills (`dN-`), the GO7 lab (`labN-`), homework (`hwN-`), the crash-course
-   exercise (`exN-`) and projects (`pN-`). Each has a "Done when" checklist and an Explain question.
+3. **Build (marked).** Drills (`dN-`), the GO7 lab (`labN-`), homework (`hwN-`), the exercise
+   (`exN-`) and projects (`pN-`). Each has a "Done when" checklist and an Explain question.
 
 ### Conventions for every Build task
 
@@ -129,8 +124,8 @@ package main
 # 02 answers
 
 ## Predict
-PDF 1: a is [1 2 3 9], b is [2 3 9] because cap(b) is 3...
-P1: ...
+P1: a is [1 2 3 9], b is [2 3 9] because cap(b) is 3...
+P2: ...
 
 ## Break it
 nil-map-write: panic: assignment to entry in nil map
@@ -217,7 +212,7 @@ one table, one case per behaviour, and a name that says which behaviour. Unit 6 
 
 ## Licence
 
-- **Notes and documents** (every `.md` file and both PDFs): [CC BY 4.0](LICENSE-NOTES.md). Share and
+- **Notes and documents** (every `.md` file and the course PDF): [CC BY 4.0](LICENSE-NOTES.md). Share and
   adapt them, with credit to Kudakwashe Marongedza and a link to this repository.
 - **Code** (every `.go` file, the build scripts and the workflow files): [MIT](LICENSE).
 - The videos and readings the units link to belong to their authors.
@@ -225,6 +220,6 @@ one table, one case per behaviour, and a name that says which behaviour. Unit 6 
 ## Releasing (maintainer)
 
 `_build/release.sh v1.2.0` rebuilds the course PDF and `course.json`, then creates a GitHub release with
-both PDFs attached. The download links above always point at the latest release. A push to `main` that
+the PDF attached. The download links above always point at the latest release. A push to `main` that
 changes the notes rebuilds the course pages on [kudakwashem.is-a.dev](https://kudakwashem.is-a.dev/courses/go) through the workflow in
 `.github/workflows/rebuild-site.yml`.

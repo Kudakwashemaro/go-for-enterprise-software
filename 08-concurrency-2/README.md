@@ -1,6 +1,6 @@
 # Unit 8 · Concurrency II: practice
 
-> Notes: [NOTES.md](NOTES.md) · Examples: `crash-course/examples/10-concurrency/` (`waitgroup`, `worker-pool`, `race-counter`, `counter-fixed`, `sync-once`, `goroutine-leak`, `happens-before`) · Setup: from the workbook root, `go get golang.org/x/sync golang.org/x/time` once
+> Notes: [NOTES.md](NOTES.md) · Setup: from the workbook root, `go get golang.org/x/sync golang.org/x/time` once
 
 Every task in this unit is concurrent, so every "Done when" includes `go test -race` on the task folder.
 Run the race detector with enough goroutines (at least 50) that a race would actually happen.
@@ -160,7 +160,7 @@ func main() {
 
 Folder: `08-concurrency-2/d4-bank-transfer/` (package `bank` in `bank/`, the demo in `main.go`)
 
-Exercise 8 (PDF pp. 213–216) asked for a `Transfer` that is safe for concurrent use. Here you prove
+In unit 5, ex8-bank asked for a `Transfer` that is safe for concurrent use. Here you prove
 it. Copy your `bank` package from `05-errors-packages-modules/ex8-bank/bank` (or write it now). Make
 sure `Transfer(from, to *Account, amount int64) error` holds both accounts' locks while it moves the
 money, then write the tests that would catch the bugs.
@@ -194,11 +194,11 @@ func Sizes(ctx context.Context, client *http.Client, urls []string, limit int) (
 
 **Explain:** `g.Wait()` returns only one error even if three tasks failed. Why is that usually what you want, and how would you collect all of them if you needed to?
 
-### ex7-workers: Worker Pool (crash-course Exercise 7)
+### ex7-workers: Worker Pool
 
-Folder: `08-concurrency-2/ex7-workers/` · PDF pp. 209–213
+Folder: `08-concurrency-2/ex7-workers/`
 
-Count the primes below N with a pool of W workers, exactly as the exercise's TASK box says:
+Count the primes below N with a pool of W workers:
 - jobs of a fixed size, sent by one feeder that closes `jobs`
 - workers send `{job, worker ID, count}` results
 - a goroutine closes `results` after `wg.Wait()`

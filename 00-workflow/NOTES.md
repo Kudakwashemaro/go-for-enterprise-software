@@ -6,7 +6,6 @@
 | | |
 |-|-|
 | **GO7 topics** | Why Go? Course overview and the toolchain · A first real program |
-| **Crash course** | pp. 1–12, 17, 20 (setup, Section 1's first pages, go vet, gofmt) |
 | **Spec** | Introduction; Notation; Source code representation; Package clause; Program execution |
 | **Practice** | [README.md](README.md): 2 drills, Lab 0 |
 
@@ -22,7 +21,6 @@
 
 ## Read
 
-- Crash course pp. 1–8: how the course and its folders work, the commands table, how to read the spec (PDF p. 5).
 - [LGWT: Install Go](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/install-go): the editor and tool setup this course assumes.
 - [LGWT: Hello, World](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/hello-world): the first test-driven program; the "first real program" below follows it.
 - [How to Write Go Code](https://go.dev/doc/code): modules, packages, `go install`, and where tests go.
@@ -44,9 +42,8 @@ The price is a deliberately small language. There are no classes, no inheritance
 few shortcuts. Rob Pike's "clear is better than clever" is the house style.
 
 **How this course runs.** The course has 19 units (0–18). Each unit folder holds `NOTES.md` (what you're
-reading) and `README.md` (the practice: Predict, Break it, Build). Units 0–9 condense the crash-course
-PDF and cite its pages, so read the page when a note feels too short. Units 10–18 go past the PDF into
-production work. Save a task file and Claude offers to mark it out of 10 (see the course README).
+reading) and `README.md` (the practice: Predict, Break it, Build). Units 0–9 cover the language and its
+tools. Units 10–18 go into production work. Save a task file and Claude offers to mark it out of 10 (see the course README).
 
 **The toolchain.** Everything is one command, `go`, plus a few helpers:
 
@@ -55,8 +52,8 @@ production work. Save a task file and Claude offers to mark it out of 10 (see th
 | `go run .` | compile the package in this folder to a temp file and run it |
 | `go build` / `go build -o name .` | compile to an executable named after the folder, or the name you choose |
 | `go test ./...` | build and run every `_test.go` in this module (and a subset of vet checks) |
-| `go vet ./...` | find code that compiles but is almost certainly wrong (PDF p. 17) |
-| `gofmt -l .` / `gofmt -w file.go` | list badly formatted files / rewrite them (PDF p. 20) |
+| `go vet ./...` | find code that compiles but is almost certainly wrong |
+| `gofmt -l .` / `gofmt -w file.go` | list badly formatted files / rewrite them |
 | `go doc strings.Fields` | documentation offline, for any package or symbol |
 | `go mod init`, `go get`, `go mod tidy` | create a module, add or remove dependencies (unit 5) |
 | `go env GOOS GOARCH GOPATH` | show the build environment |
@@ -68,13 +65,13 @@ build), go-to-definition and rename, and formats on save.
 
 **Modules and folders.** A *module* is a tree of Go code with a `go.mod` at its root. This workbook is
 the module `practice` (`go 1.27`). A *package* is all the `.go` files in one folder, so two files in one
-folder that each declare `func main` don't compile: `main redeclared in this block` (PDF p. 5). That is
+folder that each declare `func main` don't compile: `main redeclared in this block`. That is
 why every task gets its own folder. Folders whose names start with `_` or `.` are skipped by
 `go build ./...`, so `_break/` holds the programs that are meant to fail.
 
 **Reading the spec.** The [Go spec](https://go.dev/ref/spec) is short (about 100 pages) and written for
 programmers. It mixes prose with EBNF grammar: `|` means "or", `[]` means optional, `{}` means
-repeated (PDF p. 5). From unit 1 on, read the spec chapter named in each unit's header after the notes.
+repeated. From unit 1 on, read the spec chapter named in each unit's header after the notes.
 
 ## 2. Hello, World, taken apart
 
@@ -97,16 +94,16 @@ Welcome to Go.
 ```
 
 - `package main` must be the first thing in every file. The name `main` means "a program", not a
-  library (PDF p. 11).
+  library.
 - `import "fmt"` makes a package usable in *this file*. The path is a string. An import you don't use
-  is a compile error (PDF p. 12).
+  is a compile error.
 - `func main()` takes no arguments and returns nothing. The spec requires that, so arguments come from
-  `os.Args` and a failure status from `os.Exit(1)` (PDF p. 11–12).
+  `os.Args` and a failure status from `os.Exit(1)`.
 - There are no semicolons at line ends: the lexer inserts them (unit 1). That is also why `{` must stay on
   the same line as `func main()`.
-- Source files are UTF-8, so `π := 3.14159` and `área` are legal names (PDF p. 10).
+- Source files are UTF-8, so `π := 3.14159` and `área` are legal names.
 
-**Running it** (PDF p. 9–10):
+**Running it**:
 
 ```
 go run .                 # build to a temp dir and run
@@ -117,7 +114,7 @@ go build -o hi .         # choose the name
 Type `go run .`, not `go run main.go`. The dot builds every file of the package, while naming one file
 builds only that file, and a program split across two files then fails with `undefined: …`.
 
-**The compiler is strict** (PDF p. 12). Unused local variables and unused imports are errors, not warnings:
+**The compiler is strict**. Unused local variables and unused imports are errors, not warnings:
 
 ```go
 // fragment: does not compile
@@ -141,7 +138,7 @@ unused/main.go:10:2: declared and not used: total
 To keep something you're not using yet, assign it to the blank identifier: `_ = total`. Delete that line
 before you hand the task in.
 
-**go vet** catches what compiles but is wrong (PDF p. 17). `Printf` takes any arguments, so the compiler
+**go vet** catches what compiles but is wrong. `Printf` takes any arguments, so the compiler
 can't check the verbs:
 
 ```go
@@ -156,7 +153,7 @@ $ go vet .
 vet/main.go:7:19: fmt.Printf format %s has arg age of wrong type int
 ```
 
-**gofmt** (PDF p. 20). There is one layout for Go: tabs for indentation, aligned comments, and no
+**gofmt**. There is one layout for Go: tabs for indentation, aligned comments, and no
 debates. VS Code runs it on save. `gofmt -l .` prints the files that aren't formatted, and the marker
 deducts for any.
 
