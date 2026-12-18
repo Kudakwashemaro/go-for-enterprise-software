@@ -9,6 +9,32 @@
 | **GO7 topics** | Anatomy of a production service: config, slog, graceful shutdown · JSON APIs done right: validation, errors, pagination · Authentication and authorization · Hardening: rate limits, timeouts, CORS, OpenAPI |
 | **Practice** | [README.md](README.md): 4 drills, Project 4 (Production REST API) |
 
+## Before you start
+
+Almost everything here builds on the last two units. Handlers, `ServeMux` patterns, middleware and
+server timeouts come from unit 11, section 3. The `run` function is the pattern from
+[unit 5](../05-errors-packages-modules/NOTES.md#3-building-programs-and-project-layout), and the
+domain errors you'll turn into HTTP statuses are the sentinels and typed errors of
+[unit 5's section on errors](../05-errors-packages-modules/NOTES.md#1-error-handling). Pagination
+reuses the queries of [unit 12](../12-data-layer/NOTES.md#3-transactions-repositories-and-caching-with-redis),
+and shutdown relies on [context from unit 7](../07-concurrency-1/NOTES.md#4-context).
+
+No single topic here is long. What's hard is that they all have to be right at once, and that most of
+them matter only on a bad day: when the platform restarts your service, a client sends garbage, or
+someone guesses passwords or floods you with requests. None of that shows in a demo, which is exactly
+why it's worth learning now. This unit is the difference between code that works and a service that
+other people can run.
+
+A way through:
+
+1. Watch the ★ videos, and rewatch Mat Ryer's talk with the `run` function in mind.
+2. Read the notes in order: each section adds a layer around the same service. Try the fragments in a
+   small server in `playground/`, and call it with `curl -i` so you see status lines and headers, not
+   only bodies.
+3. Answer Check yourself without looking.
+4. Do the drills before Project 4. Each one is a stage of the project in miniature, and none of them
+   needs Docker.
+
 ## Watch
 
 | | Video | Who | Length |
@@ -41,6 +67,9 @@ A service that only works while you watch it is a demo. A production service:
 - logs structured lines a machine can query;
 - sets timeouts on every connection;
 - finishes requests in flight when the platform asks it to stop.
+
+None of these adds a feature. They decide whether the people who run your service can configure it,
+see what it's doing, and restart it without losing requests.
 
 **`main` stays tiny.** Following Mat Ryer, `main` calls `run`, and `run` takes everything that
 touches the outside world as a parameter. A test can then start the whole service with fake args and
@@ -176,7 +205,16 @@ The shutdown context is a fresh `context.Background()`, because the signal conte
 cancelled. After `Shutdown` returns, close what the server used (the DB pool, the message-broker
 connection), in reverse order of opening.
 
+One more trap: as soon as `Shutdown` starts, `ListenAndServe` returns `http.ErrServerClosed`, whose
+message is `http: Server closed`. That is the normal way out, not a failure. Code that passes it on as
+an error makes every clean stop look like a crash, and a test that expects `run` to return `nil`
+fails.
+
 ## 2. JSON APIs done right: validation, errors, pagination
+
+Your API's clients will send every malformed, oversized and misspelt body there is, and they'll write
+code against whatever your errors look like. Get decoding, error bodies and pagination right early:
+changing them later breaks the people who depend on them.
 
 **Decode strictly.** Cap the body, reject unknown fields (they're usually typos), and reject trailing
 data:
@@ -247,6 +285,10 @@ alone knows status codes:
 A handler type such as `type apiFunc func(w, r) error` plus an adapter that calls `writeProblem`
 keeps every handler to "do the work, return an error".
 
+Mind the order inside `writeProblem`. A header set after `WriteHeader` is dropped without a word, and
+the client then sees Go's guess at the type, `text/plain; charset=utf-8`, instead of
+`application/problem+json`.
+
 **Pagination: cursors, not offsets.** `?page=40&per_page=25` makes the database skip 975 rows, and
 pages shift when rows are inserted. *Keyset* pagination remembers where the last page ended:
 `WHERE id > $1 ORDER BY id LIMIT $2`. Fetch `limit+1` rows. If you get the extra one there is a next
@@ -266,6 +308,9 @@ Default `limit` to 20, cap it at 100, and give 400 for anything outside 1–100.
 that isn't unique (`created_at`), put the ID in the cursor too: `WHERE (created_at, id) > ($1, $2)`.
 
 ## 3. Authentication and authorization
+
+Authentication is where a small slip becomes a security incident, so this section sticks to
+well-reviewed libraries and published advice (OWASP, the JWT RFCs) rather than anything clever.
 
 *Authentication* asks who you are (401 when unknown). *Authorization* asks whether you may do this
 (403 when not). Keep them in separate middleware and test them separately.
@@ -305,7 +350,9 @@ func parseToken(s string) (*Claims, error) {
 ```
 
 `WithValidMethods` matters. Without it, a token that claims `"alg":"none"`, or claims an algorithm
-you didn't intend, can get through (RFC 8725). The middleware does both checks and stores the claims
+you didn't intend, can get through (RFC 8725). The HMAC key must be a `[]byte`. A `string` compiles,
+because the key parameter has type `any`, and fails at run time. Signing reports
+`key is of invalid type: HMAC sign expects []byte`. The middleware does both checks and stores the claims
 in the context:
 
 ```go
@@ -351,6 +398,10 @@ Practical rules:
 
 ## 4. Hardening: rate limits, timeouts, CORS, OpenAPI
 
+Everything so far assumes clients that behave. Hardening is about the others: the script that sends a
+thousand requests a second, the connection that sends one byte a minute, and the page on another site
+that calls your API from a user's browser.
+
 **Rate limits.** `golang.org/x/time/rate` implements a token bucket. A bucket holds `burst` tokens and
 refills at `r` per second, and each request takes one. Keep one limiter per client (IP, or the user ID
 once authenticated). Answer **429** with `Retry-After`:
@@ -367,7 +418,9 @@ if d := res.Delay(); d > 0 {
 ```
 
 With a burst of 3 and a refill of 1 per second, five fast requests from one IP give
-`200 200 200 429 429`. A map of limiters grows forever, so evict idle clients (store a last-seen
+`200 200 200 429 429`. To key by IP, split the port off `r.RemoteAddr` with `net.SplitHostPort`: the
+full value looks like `127.0.0.1:55994`, and the port changes with every new connection, so keying by
+it gives a client that reconnects a fresh bucket each time. A map of limiters grows forever, so evict idle clients (store a last-seen
 time and sweep). With several replicas, a per-process limiter allows N× the rate, so use a shared
 store (Redis, unit 12) or limit at the gateway.
 
@@ -399,7 +452,10 @@ GET /v1/report 503 body="request timed out"   (TimeoutHandler after 100 ms)
 ```
 
 CORS protects users' browsers. It is not access control: curl ignores it, so authentication still
-does the real work.
+does the real work. That also means a CORS mistake shows up only in the browser's console, never in
+curl or a Go test, so test the headers directly with `httptest`. A preflight is an `OPTIONS` request,
+and a mux that knows only `POST /v1/invoices` answers it with 405; the CORS middleware has to sit
+outside the mux and answer preflights itself.
 
 **Order matters.** In the demo the chain is `cors(limit(timeout(mux)))`. A preflight answers before
 it can use up a rate-limit token, and the timeout covers only handler work. A typical production
@@ -454,6 +510,22 @@ paths:
 - argon2id with per-user salt and stored parameters; constant-time compare; short-lived JWTs with a pinned algorithm.
 - Per-client token buckets with 429 + `Retry-After`; all four server timeouts; client timeouts; an explicit CORS allow-list.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `listen tcp :8080: bind: address already in use` | An earlier run still holds the port, perhaps one suspended with Ctrl-Z instead of stopped with Ctrl-C. Bring it back with `fg` and press Ctrl-C, or use another `-addr`. | Section 1, Graceful shutdown |
+| `run` returns `http: Server closed` and the test fails | `ListenAndServe` returned `http.ErrServerClosed` after `Shutdown`, and the code passed it on as a failure. It's the normal way out. | Section 1, Graceful shutdown |
+| Error responses arrive as `text/plain; charset=utf-8` | `Content-Type` was set after `WriteHeader` or after the first `Write`, so it was dropped and Go guessed. | Section 2, Errors |
+| `key is of invalid type: HMAC sign expects []byte` | The signing key is a `string`. Convert it once, when you load `JWT_SECRET`. | Section 3, Tokens |
+| `token has invalid claims: token is expired` in a test that should pass | The token was made with one clock and checked with another. Give both the same `now`; `jwt.WithTimeFunc` sets the parser's clock. | Section 3, Tokens |
+| `curl` in a loop never gets a 429 | The limiter is keyed by the whole `r.RemoteAddr`, port included. Each `curl` connects from a new port, so each gets a fresh bucket. Key by the host part from `net.SplitHostPort`. | Section 4, Rate limits |
+| The browser console reports a CORS error, but `curl` works | curl ignores CORS. Send the preflight yourself (`curl -i -X OPTIONS` with an `Origin` header); a 405 means the mux answered it instead of the CORS middleware. | Section 4, CORS |
+| `go test` prints `ok` for the Postgres store with Docker stopped | The tests skipped because `INVOICED_TEST_DSN` is unset. `go test -v` shows the `--- SKIP` lines. | The practice page, Project 4; unit 12, section 3 |
+
+Still stuck? Reread the section the table points to, then try the matching reading above. In the VS
+Code panel, `/hint` followed by the task name gives you one hint at a time, never the answer.
+
 ## Check yourself
 
 1. Why does the shutdown code use `context.Background()` for the `Shutdown` timeout rather than the signal context?
@@ -465,11 +537,11 @@ paths:
 
 <details><summary>Answers</summary>
 
-1. The signal context is already cancelled when we get there, so `Shutdown` would return at once without waiting for requests in flight.
-2. 400 with a problem body whose `detail` is `json: unknown field "nmae"`. Without it the field is silently ignored, and validation then fails with 422 "name must not be empty": a confusing message for a typo.
-3. Rows inserted before the current position shift everything along, so the client sees some rows twice or skips some. The database must also read and discard every skipped row.
-4. Raise the cost for new hashes while still verifying old ones (and rehash them at the next successful login).
-5. Algorithm confusion: a token signed with `none`, or with a different algorithm than the server intended, being accepted.
-6. Up to 40 per second, because each replica keeps its own buckets. Use a shared store or limit at the load balancer.
+1. The signal context is already cancelled when we get there, so `Shutdown` would return at once without waiting for requests in flight. (Section 1, Graceful shutdown.)
+2. 400 with a problem body whose `detail` is `json: unknown field "nmae"`. Without it the field is silently ignored, and validation then fails with 422 "name must not be empty": a confusing message for a typo. (Section 2, Decode strictly.)
+3. Rows inserted before the current position shift everything along, so the client sees some rows twice or skips some. The database must also read and discard every skipped row. (Section 2, Pagination.)
+4. Raise the cost for new hashes while still verifying old ones (and rehash them at the next successful login). (Section 3, Passwords.)
+5. Algorithm confusion: a token signed with `none`, or with a different algorithm than the server intended, being accepted. (Section 3, Tokens.)
+6. Up to 40 per second, because each replica keeps its own buckets. Use a shared store or limit at the load balancer. (Section 4, Rate limits.)
 
 </details>

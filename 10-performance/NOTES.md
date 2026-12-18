@@ -9,6 +9,35 @@
 | **GO7 topics** | Mechanical sympathy · Benchmarking · Profiling, tracing, escape analysis and the GC · Static analysis, linting and vulnerability scanning |
 | **Practice** | [README.md](README.md): 4 drills, HW 4 |
 
+## Before you start
+
+Units 0 to 9 taught the language. From here on, the units are about the work around the code: making
+it fast, shipping it, running it and keeping it safe. The question each task asks changes from "does
+it compile and pass its tests?" to "how do you know?". In this unit, every claim such as "faster" or
+"no allocations" has to come with the measurement that shows it.
+
+You bring three things from earlier units. Benchmarks live in `_test.go` files and run under
+`go test`, as in [unit 6's section on testing](../06-testing/NOTES.md#1-testing). False sharing and
+the mutex profile only make sense once you know goroutines and locks from
+[unit 8](../08-concurrency-2/NOTES.md#2-conventional-synchronization-and-the-memory-model). And escape
+analysis is about values versus pointers, from
+[unit 2](../02-composite-data/NOTES.md#4-value-vs-reference-semantics-pointers-and-nil).
+
+The tools are few. The hard part is reading their output honestly: benchmark numbers wobble from run
+to run, profiles are full of runtime functions you've never heard of, and it's tempting to optimise
+what looks slow instead of what the profile shows. The habit this unit builds, measure, change one
+thing, measure again, carries into every unit after it.
+
+A good way through:
+
+1. Watch the ★ videos. If you watch only one, make it Dave Cheney's overview.
+2. Read the notes with a terminal open, and run one benchmark and one profile yourself in
+   `playground/` before you start a task. Your numbers will differ from the ones printed here; compare
+   ratios, not absolute times.
+3. Answer Check yourself without looking.
+4. Then start the [practice](README.md). Do the drills before HW 4, which uses every tool they
+   introduce.
+
 ## Watch
 
 | | Video | Who | Length |
@@ -38,6 +67,10 @@
 - [golangci-lint](https://golangci-lint.run/) and the [staticcheck checks list](https://staticcheck.dev/docs/checks/).
 
 ## 1. Mechanical sympathy
+
+Go hides the hardware less than most garbage-collected languages: you choose between values and
+pointers, and the order of a struct's fields decides its layout in memory. That control is why the
+same algorithm can run several times faster or slower depending on where its data sits.
 
 Mechanical sympathy means writing code that suits the hardware. Three facts explain most surprises.
 
@@ -122,6 +155,10 @@ usually escapes).
 
 ## 2. Benchmarking
 
+Intuition about speed is wrong often enough that Go builds measurement into `go test`. A benchmark
+turns "I think this is faster" into a number, and `benchstat` turns two sets of numbers into a
+statement about whether the difference is real.
+
 A benchmark is a function `BenchmarkXxx(b *testing.B)` in a `_test.go` file. Since Go 1.24 the loop is
 `for b.Loop()`:
 
@@ -142,7 +179,8 @@ func BenchmarkJoin(b *testing.B) {
 `b.Loop` starts the timer on its first call, so setup is not counted. It also keeps the loop body's
 arguments and results alive, so the compiler can't delete the work you're measuring. That was the
 classic `b.N` bug ([LGWT: Iteration](https://quii.gitbook.io/learn-go-with-tests/go-fundamentals/iteration)
-still shows `b.N`, and both work).
+still shows `b.N`, and both work). Its symptom is a result that's too good to be true: a fraction of a
+nanosecond per op for a call that clearly does work, because the call was inlined and then removed.
 
 ```
 $ go test -bench Join -benchmem ./join
@@ -151,7 +189,8 @@ BenchmarkJoin-4   	    2096	    536602 ns/op	   71403 B/op	     198 allocs/op
 
 The columns are iterations, time per op, bytes allocated per op, and allocations per op. Useful flags:
 `-bench Regexp` (which benchmarks run; `.` means all), `-run '^$'` (skip the tests), `-count 6`
-(repeat), `-benchtime 2s` or `-benchtime 1000x`, and `-cpu 1,4`.
+(repeat), `-benchtime 2s` or `-benchtime 1000x`, and `-cpu 1,4`. Without `-run '^$'`, the tests run
+first, and if one fails no benchmark runs at all: you see `--- FAIL` and no benchmark lines.
 
 **One run proves nothing.** Machines are noisy. Run each version several times and compare with
 `benchstat` (installed):
@@ -175,7 +214,9 @@ Join-4   198.000 ± 0%   8.000 ± 0%  -95.96% (p=0.002 n=6)
 
 `±` is the spread across runs. On that run the laptop was busy, so the spread was wide. `p=0.002`
 says the difference is still real. If benchstat prints `~`, the change made no measurable
-difference. Benchmark rules:
+difference. With fewer than six runs per file it can't give a confidence interval at all, and says so
+in a footnote (`need >= 6 samples for confidence interval at level 0.95`), which is why `-count 6` is
+the habit. Benchmark rules:
 
 - Benchmark the change you're making and nothing else. Use realistic input sizes.
 - Close other heavy programs, and compare runs from the same machine only.
@@ -184,6 +225,10 @@ difference. Benchmark rules:
 
 ## 3. Profiling, tracing, escape analysis and the GC
 
+A benchmark tells you *how* slow something is; a profile tells you *where* the time or memory goes.
+Most of a program's time is usually spent in a few places, and they're often not where you'd guess,
+so let the profile choose what you change.
+
 **Don't guess, profile.** `go test` writes profiles directly:
 
 ```
@@ -191,6 +236,10 @@ go test -bench . -cpuprofile cpu.out -memprofile mem.out
 go tool pprof -top -cum cpu.out        # text: where time goes, including callees
 go tool pprof -http :8080 cpu.out      # browser: flame graph (default view since Go 1.26)
 ```
+
+Profile one package at a time: given `./...`, `go test` stops with
+`cannot use -cpuprofile flag with multiple packages`. It also leaves the test binary (`words.test`
+for package `words`) in the current folder. Delete it with the profiles when you're done.
 
 Here is a word counter that compiles its regular expression inside the loop:
 
@@ -214,7 +263,8 @@ $ go tool pprof -peek 'words.Count$' cpu.out
 Half the time goes to `MustCompile`. Moving it to a package-level `var wordRE = regexp.MustCompile(...)`
 took the benchmark from 37.3 ms/op to 2.2 ms/op, and from 18,023 to 6,006 allocations. `flat` is time in
 the function itself, and `cum` includes everything it calls. Start from the top of `-top -cum` and look
-for your own code.
+for your own code. The first lines are usually `testing` functions whose `cum` covers the whole run, so
+read down to the first function you wrote: that's where your choices begin.
 
 | Profile | What it answers | How to get it |
 |---------|-----------------|---------------|
@@ -318,6 +368,10 @@ and then. A stale or unrepresentative profile helps little but rarely hurts.
 
 ## 4. Static analysis, linting and vulnerability scanning
 
+The compiler rejects only code that breaks the language's rules. A whole class of bugs compiles
+cleanly: an ignored error, a copied mutex, a `Printf` with one argument too many. These tools find
+them before a reviewer or a user does, and they're cheap enough to run before every commit.
+
 Static analysis reads code without running it. Use these tools, in order of strictness:
 
 | Tool | Finds | Run |
@@ -358,7 +412,10 @@ Note that nothing flagged `data, _ := os.ReadFile(path)`. An explicit `_` counts
 review those by hand. `go fix -diff` proposed turning `for i := 0; i < len(names); i++` into
 `for i := range names`.
 
-A golangci-lint v2 config at the module root (`.golangci.yml`):
+A golangci-lint v2 config at the module root (`.golangci.yml`). Many examples online are still in the
+v1 format, which golangci-lint v2 refuses with
+`can't load config: unsupported version of the configuration: ""`; the `version: "2"` line is what it
+looks for:
 
 ```yaml
 version: "2"
@@ -369,7 +426,8 @@ formatters:
   enable: [gofmt, goimports]
 ```
 
-**govulncheck** checks your module against the Go vulnerability database. It reports only the
+**govulncheck** checks your module against the Go vulnerability database. A scanner that reads only
+versions flags every vulnerable module your `go.mod` lists; govulncheck reports only the
 vulnerabilities your call graph reaches, so the list is short and actionable:
 
 ```
@@ -401,6 +459,23 @@ and `govulncheck` on every push (unit 16), and fail the build on any finding.
 - GOGC trades memory for CPU, and GOMEMLIMIT caps the heap. Allocating less beats tuning either.
 - Commit `default.pgo` for a few percent for free. Run vet, staticcheck, golangci-lint and govulncheck in CI.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `go test -bench …` prints `PASS` and `ok` but no `Benchmark` lines | The `-bench` pattern matched no name, or the function isn't `BenchmarkXxx(b *testing.B)` in a `_test.go` file. `-bench .` runs them all. | Section 2 |
+| `--- FAIL` and no benchmark lines | A test failed, so the benchmarks never ran. Fix the test first: a fast wrong answer is worthless. | Section 2, Benchmark rules |
+| A fraction of a nanosecond per op, for code that does real work | The compiler removed the work, usually in an old `for range b.N` loop that ignores the result. Use `for b.Loop()`. | Section 2 |
+| benchstat shows `~` with a wide `±`, or the footnote `need >= 6 samples for confidence interval at level 0.95` | Too few runs, or a busy machine. Rerun both versions with `-count 6` or more, with heavy programs closed. | Section 2, One run proves nothing |
+| `cannot use -cpuprofile flag with multiple packages` | Profiles are written per test binary. Name one package instead of `./...`. | Section 3, Don't guess, profile |
+| The top of the CPU profile is `runtime.mallocgc`, `runtime.gcBgMarkWorker` and other runtime functions | Your code allocates heavily, and the time goes to allocating and collecting. Take a heap profile, use `-sample_index=alloc_space`, and `-peek` your function. | Section 3, the profile table |
+| `report passes lock by value: … contains sync.Mutex` from `go vet` | A struct holding a mutex is being copied, and each copy gets its own lock. Pass a pointer instead. | Section 4 |
+| `can't load config: unsupported version of the configuration: ""` from golangci-lint | The config is in the v1 format. Start it with `version: "2"`, as in the example. | Section 4 |
+
+Still stuck? Reread the section the table points to, then the matching reading above: the Diagnostics
+page covers every profiling tool, and the GC guide explains GOGC and GOMEMLIMIT with graphs. In the VS
+Code panel, `/hint` followed by the task name gives you one hint at a time, never the answer.
+
 ## Check yourself
 
 1. Why is summing a 2-D array column by column slower than row by row, although the arithmetic is identical?
@@ -412,11 +487,11 @@ and `govulncheck` on every push (unit 16), and fail the build on any finding.
 
 <details><summary>Answers</summary>
 
-1. Memory arrives in 64-byte cache lines. Row order uses every byte of each line. Column order jumps 16 KiB each step, so nearly every read misses the cache and waits for RAM.
-2. Setup before the loop is no longer timed, so you don't need `b.ResetTimer`. The loop body's arguments and results are kept alive, so the compiler can't optimise the work away. The function also runs once per `-count`, not once per round of b.N.
-3. Find who allocates: the heap profile with `-sample_index=alloc_space` (`-top -cum`, or `-peek` your function). Then reduce or reuse those allocations.
-4. Returning `&buf` (or storing it in a struct or global that outlives the call), passing it as `any`, capturing it in a goroutine's closure, or sizing it with a non-constant length.
-5. `GOMEMLIMIT`, at about 90% of the limit (`GOMEMLIMIT=900MiB`), so the GC works harder before the kernel kills the process. Also find what allocates during spikes.
-6. Not urgently: your code doesn't reach the vulnerable function. Upgrade soon anyway, because a later change could start calling it. Fix the "Symbol Results" ones first.
+1. Memory arrives in 64-byte cache lines. Row order uses every byte of each line. Column order jumps 16 KiB each step, so nearly every read misses the cache and waits for RAM. (Section 1, Memory is slow and caches are fast.)
+2. Setup before the loop is no longer timed, so you don't need `b.ResetTimer`. The loop body's arguments and results are kept alive, so the compiler can't optimise the work away. The function also runs once per `-count`, not once per round of b.N. (Section 2.)
+3. Find who allocates: the heap profile with `-sample_index=alloc_space` (`-top -cum`, or `-peek` your function). Then reduce or reuse those allocations. (Section 3, the profile table.)
+4. Returning `&buf` (or storing it in a struct or global that outlives the call), passing it as `any`, capturing it in a goroutine's closure, or sizing it with a non-constant length. (Section 3, Escape analysis.)
+5. `GOMEMLIMIT`, at about 90% of the limit (`GOMEMLIMIT=900MiB`), so the GC works harder before the kernel kills the process. Also find what allocates during spikes. (Section 3, The garbage collector.)
+6. Not urgently: your code doesn't reach the vulnerable function. Upgrade soon anyway, because a later change could start calling it. Fix the "Symbol Results" ones first. (Section 4, govulncheck.)
 
 </details>

@@ -17,7 +17,19 @@ file and sets both variables, so skipped tests count as missing. Each Postgres t
 (the `newTestPool` helper from the notes). Each Redis test uses its own key prefix and deletes its keys in
 `t.Cleanup`.
 
+Work through the page in the same order every session. Start the services, then check they answer:
+`docker compose -f 12-data-layer/compose.yaml ps` shows Postgres as healthy, and
+`psql "$DATABASE_URL" -c 'select 1'` prints one row. Export the variables in the terminal you test
+from, then build. Tests run from VS Code's run-test links don't see variables you exported in a
+terminal after VS Code started, so run them from that terminal or set the `go.testEnvVars` setting.
+Use `go test -v` and look for `--- SKIP`: a skipped test prints the same `ok` as a passing one, and the
+marker counts it as missing. A score under 7 comes with a short "Fix next" list: fix those points,
+save, and the task is marked again.
+
 ## 1. Predict → `answers.md`
+
+Each item is a behaviour of the driver, the database or the Redis client that your code has to
+handle on purpose. Guess first, then run it with the services up; only P1 runs without them.
 
 - **P1.** `db, err := sql.Open("pgx", "postgres://nobody@127.0.0.1:1/x")`. Is `err` nil? What does `db.PingContext(ctx)` return?
 - **P2.** A `QueryRow(...).Scan(&s)` matches no row. What is the error text with `database/sql`, and with pgx native? Is `errors.Is(err, sql.ErrNoRows)` true for the pgx one?
@@ -27,6 +39,9 @@ file and sets both variables, so skipped tests count as missing. Each Postgres t
 - **P6.** go-redis `rdb.Get(ctx, "missing").Result()`. What is `err.Error()`, and which sentinel does it match?
 
 ## 2. Break it → `_break/<name>/main.go`
+
+Each of these is a failure you'd otherwise meet in a code review or an incident. The injection and
+the leak are worth the most: both look harmless in the code and do their damage only at run time.
 
 | Name | Make this happen |
 |------|------------------|
@@ -69,6 +84,12 @@ The table is `notes (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, body te
 
 **Explain** (comment at the top of main.go): `sql.Open` succeeded but `list` failed with "connection refused". Why didn't `Open` fail, and where in your code does the first real connection happen?
 
+**If you get stuck:** section 1 of the notes has every call you need, and its rules table lists the
+traps. For `done`, the `sql.Result` from `ExecContext` has a `RowsAffected` method, and that's how you
+learn that no row matched. For the schema-per-test helper, follow the testing paragraph in section 3:
+create a schema, name it in `search_path`, and drop it in `t.Cleanup` with `context.Background()`. If
+the tests pass suspiciously fast, run them with `-v`: they may have skipped.
+
 ### d2-migrate-sqlc: goose and sqlc
 
 Folder: `12-data-layer/d2-migrate-sqlc/`
@@ -86,6 +107,12 @@ Rebuild d1 on proper foundations:
 - [ ] `go test -race` passes with the compose services running.
 
 **Explain:** What would go wrong if you edited `00001_create_notes.sql` after it had already run on a teammate's database, instead of adding `00003_…`?
+
+**If you get stuck:** section 2 of the notes covers goose, embedding and sqlc, in the order you'll use
+them: write a migration, run `sqlc generate`, then write the Go that calls it. `no migrations found`
+means the provider is looking in the wrong folder of the embedded files. For the tagging errors, read
+the `*pgconn.PgError` and its `Code` as section 3 does. For the duplicate tag, decide what the insert
+should do when the composite key already exists; Postgres's `ON CONFLICT` clause is worth a look.
 
 ### d3-cache-aside: Redis in front of something slow
 
@@ -108,6 +135,12 @@ otherwise). Wrap it in `CachedRates`, which implements the same interface:
 - [ ] `go test -race` passes.
 
 **Explain:** Why does negative caching need a shorter TTL than normal caching?
+
+**If you get stuck:** section 3 of the notes, Caching with Redis, has the cache-aside shape and the
+rules. Put the source call inside `singleflight.Group.Do`, keyed by the pair, so concurrent misses
+share one call. For the Redis-down test, remember that a go-redis client retries dials and commands by
+default, which is why the test can take seconds; the timeout and retry fields of `redis.Options` are
+where to look. A test with its own key prefix can't read another test's entries.
 
 ### lab9-databases: an inventory data layer (GO7 Lab 9)
 
@@ -140,3 +173,9 @@ Requirements:
 - [ ] No pgx or Redis import outside `postgres/` and `cache/`. `sqlc diff` is clean. `go test -race ./12-data-layer/lab9-databases/...` passes with the compose services running. `gofmt`, `go vet` and `staticcheck` are clean.
 
 **Explain:** Your cache decorator and your Postgres repository implement the same interface. What does that buy you in `main`, and in the tests?
+
+**If you get stuck:** build it in layers and test each before the next: `inventory/` with a fake
+repository (no Docker), then `postgres/`, then `cache/`, then the CLI. Section 3 of the notes has the
+`PlaceOrder` transaction, the error mapping and the repository shape. For paging, the next page starts
+after the last SKU you returned, which unit 13's notes call keyset pagination. Parse prices from the
+decimal text straight into cents, never through `float64`; your `01-basics/d4-money` did this already.

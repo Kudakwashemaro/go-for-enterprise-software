@@ -5,9 +5,17 @@
 Run every command from the workbook root. Make each built-in panic once (index, nil map, nil pointer,
 divide by zero) and read its stack trace.
 
+Work through the page in order. Each drill practises one idea: d1 variadic parameters and what they share,
+d2 closures, d3 recursion, d4 `recover`. Lab 3 and Exercise 4 combine them, and Hog comes last because it
+needs all of them. Every Build task from here on needs a test, so run `go test` on the task folder before
+you save, not only `go run`. A mark under 7 comes with a short "Fix next" list: fix those points, save, and
+the task is marked again.
+
 ## 1. Predict → `answers.md`
 
-Write `03-functions/answers.md`: your prediction first, then what actually happened.
+Many of these items turn on *when* something happens: when a deferred call runs, when its arguments are
+read, when a closure reads a variable. A wrong guess here is cheap to fix; the same mistake buried in Hog is
+much harder to find. Write `03-functions/answers.md`: your prediction first, then what actually happened.
 
 - **P1.** `func f() (x int) { defer func() { x *= 2 }(); x = 1; return x + 1 }`. What does `f()` return?
 - **P2.** `i := 1; defer fmt.Println(i); i = 2`. What is printed when the function returns?
@@ -32,7 +40,9 @@ Write `03-functions/answers.md`: your prediction first, then what actually happe
 
 ## 2. Break it → `_break/<name>/main.go`
 
-Paste the exact message for each into `answers.md`. For panics, name the `file:line` the trace points to.
+Half of these fail at run time, not at compile time, so reading a stack trace is the skill they practise:
+find the first frame in your own file, and you've found the line. Paste the exact message for each into
+`answers.md`. For panics, name the `file:line` the trace points to.
 
 | Name | Make this happen |
 |------|------------------|
@@ -69,6 +79,11 @@ Write `minMax(nums ...float64) (lo, hi float64, err error)`, `mean(nums ...float
 
 **Explain** (comment at the top of main.go): When you call `median(xs...)`, does `median` get a copy of the numbers? What did you do about it?
 
+**If you get stuck:** Variadic parameters, in section 1 of the notes, says what `nums` is inside the
+function. A median needs its numbers in order, so check what that does to the caller's slice before you
+write the test the Done-when asks for. Parse every argument before you compute anything, so a bad number is
+reported before any output. Standard error and exit codes are in unit 1's section 4, Formatted and file I/O.
+
 ### d2-middleware: wrapping functions
 
 Folder: `03-functions/d2-middleware/`
@@ -101,6 +116,12 @@ fmt.Println(calls())        // 1
 
 **Explain:** Which variable does the counter's closure capture, and where does it live after `counter()` returns?
 
+**If you get stuck:** a `Middleware` takes the next `Handler` and returns a new one that does its work
+before or after calling `next`; `shout` in section 2 of the notes, Higher-order functions, is a complete
+example. The usual trap in `chain` is order: wrapping in the order you range over `ms` leaves the *last*
+one outermost, so work out on paper which way your loop should go. For `counter`, look again at the
+`counter` example under Closures.
+
 ### d3-memo: recursion and memoising
 
 Folder: `03-functions/d3-memo/`
@@ -124,6 +145,11 @@ Your timings will differ. The gap between naive and memo is what matters.
 
 **Explain:** Why do you need `var fib func(int) int` on its own line before assigning the function literal?
 
+**If you get stuck:** section 3 of the notes, Recursion, covers a function literal that calls itself. The
+memo only helps if the recursive calls go back through it; if `fib(40)` is still slow, check what your
+literal calls. For `fibIter`, reject out-of-range `n` before the loop rather than trying to detect overflow
+inside it.
+
 ### d4-safe-run: turn panics into errors
 
 Folder: `03-functions/d4-safe-run/`
@@ -145,6 +171,11 @@ boom:    task "boom": boom
 - [ ] A table-driven test covers every task.
 
 **Explain:** Why does `recover` only work inside a deferred function?
+
+**If you get stuck:** `safeDivide` in section 1 of the notes, panic and recover, has the shape: a deferred
+closure that sets the named result `err`. The trap is `%w`: it needs an `error`, but the recovered value has
+type `any`. A comma-ok type assertion tells you which you have; it's in unit 4's section 3, Type
+assertions, and you can read that part now.
 
 ### lab3-outline: Functions, Closures and Recursion (GO7 Lab 3)
 
@@ -212,6 +243,12 @@ words: 13, images: 2, links: /pens /ink
 
 **Explain:** In `walk`, why is it dangerous to write `append(path, i+1)` and pass the result to two different children? What does a full slice expression change?
 
+**If you get stuck:** build and test the parser before you print anything. A line's indentation gives its
+depth, and its parent is the most recent node one level up. Printing is the visitor walk from section 3 of
+the notes, Tree recursion; if two siblings' children show the same number, reread unit 2's section 2,
+Slices in detail. For Part B, start from the HTML walk in section 3 and read the `href` from the node's
+`Attr` slice.
+
 ### ex4-calculator: Safe Calculator
 
 Folder: `03-functions/ex4-calculator/`
@@ -258,6 +295,11 @@ $ go run ./03-functions/ex4-calculator < playground/calc.txt
 
 **Explain:** `evaluate` recovers panics, but the operations return errors for division by zero instead of letting it panic. Why is that the right split?
 
+**If you get stuck:** the dispatch table in section 2 of the notes, Functions are values, is the shape: look
+the operator up with comma-ok and report an unknown one as an error. Split the line into fields and check
+how many there are before you parse any number. If the `dig` line still crashes the program, `recover` is
+usually not being called directly by a deferred closure in `evaluate` (section 1, panic and recover).
+
 ### p1-hog: Hog in Go (GO7 Project 1)
 
 Folder: `03-functions/p1-hog/`
@@ -295,12 +337,20 @@ Build it in four stages, and get each one's tests passing before the next. Keep 
 
 - [ ] The strategy is never asked before the first roll, and never after the turn has ended.
 
+**If you get stuck:** `fixedDice` and `holdAt` are written out in section 4 of the notes. Most failing rows
+come from the order of the checks inside the turn: roll, apply the rules for that face, and only ask the
+strategy if the turn is still going. Run the tests with `-v` and work the first failing row by hand.
+
 **Stage 2: a game.** `play(s0, s1 Strategy, roll Dice) (winner int, scores [2]int)`. Both players share one `Dice`.
 
 **Done when:**
 - [ ] `play(holdAt(20), holdAt(20), fixedDice(6))` returns `0 [100 75]`.
 - [ ] `play(holdAt(1), holdAt(1), fixedDice(2, 1))` returns `0 [100 0]`.
 - [ ] `goal` (100) and the trough cap (25) are named constants. No magic numbers in the rules.
+
+**If you get stuck:** both players draw from one `Dice`, so the second expected result only comes out if
+every turn takes its rolls from the same sequence. Work the first few turns on paper and compare them with
+the scores your `play` reaches; the first turn that differs shows the bug.
 
 **Stage 3: strategies and a simulator.**
 - `holdAt(n int) Strategy`
@@ -314,6 +364,12 @@ Build it in four stages, and get each one's tests passing before the next. Keep 
 - [ ] `winRate(holdAt(10), holdAt(20), …)` is below 0.40 for the same seeds.
 - [ ] `best` beats `holdAt(20)` with a win rate of at least 0.53 on all three seeds. A comment says why it works.
 - [ ] Every strategy is a closure or a plain function of type `Strategy`; none reads global state.
+
+**If you get stuck:** each strategy with a setting is a function that returns a `Strategy` closure, like
+`holdAt` in section 4 of the notes; it's the configured-function shape from section 2, Higher-order
+functions. In `winRate`, the usual bug is counting wins
+after a swap: when `s0` plays as player 1, its win is `winner == 1`. For `best`, try one idea at a time and
+let `winRate` decide (section 4, Measure, don't guess).
 
 **Stage 4: the command line.**
 
@@ -335,5 +391,10 @@ $ go run ./03-functions/p1-hog play
 - [ ] `gofmt`, `go vet`, `staticcheck` and `go test ./03-functions/p1-hog` are clean.
 
 **Explain:** Your tests never use real randomness, yet the game does. Which design decision made that possible, and what would the tests look like without it?
+
+**If you get stuck:** the human player and the printing die are both described in section 4 of the notes,
+Make the outside world a parameter. For the human, `Scan` returning false is end of input, which the rules
+treat as hold. For bad arguments, unit 1's section 4, Formatted and file I/O, says which exit status means
+bad usage.
 
 **Stretch (optional):** add a third rule of your own design. Re-run `sim` and report which strategy wins now, and why.

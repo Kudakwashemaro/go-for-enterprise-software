@@ -10,6 +10,37 @@
 | **Spec** | Type parameter declarations; Type constraints; Instantiations; Type inference; For statements with range clause; Iota; Built-in functions |
 | **Practice** | [README.md](README.md): 6 drills, Exercise 6, Lab 7 |
 
+## Before you start
+
+This is the last unit about the language itself, and the one where your code starts to look like the
+Go in production libraries. It leans on three earlier ideas. A constraint *is* an interface, so
+[unit 4's section on interfaces](../04-methods-interfaces/NOTES.md#3-interfaces-in-detail) matters
+here. An iterator is a function that calls another function, so reread
+[unit 3's closures](../03-functions/NOTES.md#2-closures-and-higher-order-functions) if they feel shaky.
+And reflection reads the struct tags from
+[unit 2](../02-composite-data/NOTES.md#3-structs-struct-tags-and-json). Section 4 picks up build
+constraints and `init` where
+[unit 5's section on building programs](../05-errors-packages-modules/NOTES.md#3-building-programs-and-project-layout)
+left them.
+
+The hardest idea is the iterator. In a `for range` over a function, the loop body becomes a function
+that *your* code calls, and most people need to trace one by hand before that feels natural. Generics
+are hard in a different way: the rules are few, but the compiler's messages talk about type sets and
+constraints, and they read slowly until you've met each one. Both pay off at once, because the
+standard library's `slices`, `maps` and `iter` packages are built on them and later units use them
+freely. Reflection is the opposite case: worth understanding so you can predict what `encoding/json`
+will do, but rarely worth writing yourself.
+
+A good way through:
+
+1. Watch the ★ videos. If iterators don't click, Ian Lance Taylor's talk is the one to watch again.
+2. Read section 1 with a file open in `playground/`. Type `Sum`, then remove a `~` or change a
+   constraint to `any`, and read what the compiler says.
+3. In section 2, add a `fmt.Println` inside `Take` and another inside the loop body that ranges over
+   it, and watch the order the lines come out in.
+4. Answer Check yourself without looking, then start the [practice](README.md). Do Break it before the
+   drills: most of its messages are ones the drills would otherwise show you mid-task.
+
 ## Watch
 
 | | Video | Who | Length |
@@ -32,6 +63,11 @@
 - [Go 1.27 release notes](https://go.dev/doc/go1.27): generic methods, and the other changes in your toolchain.
 
 ## 1. Generics
+
+Without generics, a function that sums a slice has to be written once per element type, or take
+`[]any` and give up the compiler's type checks. Generics let you write it once and keep every call
+checked. The price is one new idea, the constraint, and that is where most of this section's errors
+come from.
 
 **Type parameters**. A generic function lists type parameters in square brackets. Each
 one has a **constraint**, an interface that says which types may stand in for it and what the body may
@@ -92,7 +128,8 @@ the constraint's type set supports it:
 
 - `int` admits only `int`. `~int` admits every type whose underlying type is `int`, so your users'
   `type Score int` works. Without `~` the compiler says `MyInt does not satisfy … (possibly missing ~
-  for int …)`. Use `~` unless you have a reason not to.
+  for int …)`. Use `~` unless you have a reason not to: you can't know which named types your callers
+  will define, and Go code defines them all the time (`Cents`, `UserID`, `time.Duration`).
 - An interface with type terms is a *general interface*. It can only be a constraint, never the type of
   a variable.
 - `comparable` admits interface types since Go 1.20, so `==` on a `T` can panic at run time when the
@@ -104,11 +141,14 @@ from typed arguments first, then from constraints (`[S ~[]E, E any]` gets `E` fr
 untyped constants, which get their default types. A generic function used as a value needs its type
 arguments, either written out or taken from the target type: `var f func(int) int = Double` works.
 Go 1.27 extends this to every assignment context. When inference fails you get
-`in call to Make, cannot infer T`, and you write `Make[int]()`.
+`in call to Make, cannot infer T`, and you write `Make[int]()`. That happens when `T` appears only in
+the result: a call is inferred from its arguments, never from where its result goes, so even
+`var n int = Make()` fails.
 
 **Generic types** take type parameters too, and they must be instantiated wherever they
 are used (`Stack[string]`, never `Stack`). Methods repeat the parameters in the receiver:
-`func (s *Stack[T]) Push(v T)`. Return "nothing" as `var zero T` plus `false`. Here is a
+`func (s *Stack[T]) Push(v T)`. There is no `nil` that works for every `T` (an `int` has none), so
+return "nothing" as `var zero T` plus `false`, the same comma-ok shape as a map lookup. Here is a
 generic type whose method is an iterator (section 2):
 
 ```go
@@ -252,6 +292,10 @@ second type, with the loosest constraint that compiles.
 
 ## 2. Iterators: range over functions
 
+Before iterators, every collection invented its own way to be walked: a callback, a `Next()` method,
+a channel, or a slice built only to be looped over. Range over functions gives them all one shape that
+works with `for range`, so your own types loop the way slices and maps do.
+
 Since Go 1.23, `for range` accepts a function:
 
 | Shape | Name in `iter` | Loop |
@@ -265,6 +309,12 @@ Since Go 1.23, `for range` accepts a function:
 iterator must stop. Calling `yield` again panics with `range function continued iteration after function
 for loop body returned false`. This is a *push* iterator. The iterator drives,
 and it can run cleanup code after its loop, which is why it suits files, database rows and trees.
+
+If you know Python generators, the shape is similar, but Go has no `yield` keyword. `yield` is an
+ordinary function parameter, and the name is only a convention. This inversion, where the loop body
+is a function that the iterator calls, is the part that takes longest to settle. When a program
+surprises you, put a `fmt.Println` before each `yield` call and one in the loop body, and read the
+order they print in.
 
 ```go
 // Push iterators: a func(yield func(V) bool). Adapters wrap one Seq in another.
@@ -317,7 +367,7 @@ Output:
 "alpha\n" "beta\n" 
 ```
 
-Habits for writing iterators:
+Four habits prevent most iterator bugs:
 
 - Return an iterator from a function or method (`All()`, `Keys()`, `Lines()`), and name it after what it yields.
 - Check every `yield` result and `return` as soon as it is `false`.
@@ -332,7 +382,9 @@ and `All`; `strings.Lines`, `SplitSeq` and `FieldsSeq` (and the same in `bytes`)
 
 **Pull iterators.** Sometimes you need to step through two sequences at once, or take one value at a
 time. `iter.Pull` turns a push iterator into a `next` function plus a `stop` function. Always call
-`stop`, usually with `defer`:
+`stop`, usually with `defer`. Between calls to `next`, the iterator is paused in the middle of its
+loop; `stop` lets it finish, so its deferred cleanup runs. Leave a sequence part-way without calling
+`stop`, and that cleanup never happens:
 
 ```go
 // iter.Pull turns a push iterator into next/stop functions, to walk two at once.
@@ -373,6 +425,9 @@ sam 78
 ```
 
 ## 3. Reflection
+
+Generics work when you know at compile time which operations you need. Some code can't know that,
+because it must handle types written after it, by people it will never meet.
 
 Package `reflect` lets a program look at types and values *at run time*. That is how `encoding/json`,
 `fmt` and `database/sql` scanning work on types they have never seen. The [three laws](https://go.dev/blog/laws-of-reflection):
@@ -422,7 +477,9 @@ struct int ptr
 
 - **Type vs Kind.** The type is `main.Config`. The kind is the category: `struct`, `int`, `ptr`,
   `slice`, `map`. Switch on `Kind()` to handle "any struct" or "any integer" (`v.Int()` works for every
-  signed integer kind).
+  signed integer kind). Check the kind before you call a kind-specific method: `NumField` on a pointer
+  panics with `reflect: call of reflect.Value.NumField on ptr Value`, so a function that accepts
+  "a struct or a pointer to one" calls `Elem()` first, after checking the pointer isn't nil.
 - **Settable.** `reflect.ValueOf(cfg)` holds a *copy*, so nothing in it is settable. Calling `SetString`
   on it panics: `reflect.Value.SetString using unaddressable value`. Unexported fields are readable but
   never settable from another package.
@@ -438,6 +495,11 @@ types you don't know yet (encoders, validators, ORMs, test helpers). Prefer gene
 when the set of operations is known. Rob Pike: "Clear is better than clever. Reflection is never clear."
 
 ## 4. Odds and ends: embed, iota, init, build tags, doc comments
+
+These features are small, but each solves a problem nearly every production program has: shipping
+files inside the binary, naming a fixed set of values, running setup once, building different code for
+different platforms, and documenting an API. You'll see all five in most Go codebases you open. One
+program shows four of them:
 
 ```go
 // Command odds shows go:embed, an iota enum, init and a build tag.
@@ -503,7 +565,9 @@ debug build: true
 - **Build constraints**: a `//go:build` line before `package` (with a blank line after it) chooses
   files: `//go:build linux && amd64`, `//go:build !debug`, `//go:build integration`. Choose with
   `go build -tags debug,integration`. File-name suffixes do the same for platforms: `x_windows.go`,
-  `x_arm64.go`, `x_test.go`. Use them for platform code and for slow test suites.
+  `x_arm64.go`, `x_test.go`. Use them for platform code and for slow test suites. A misspelt tag is
+  not an error, because an unknown tag is false: `go run -tags degub .` quietly builds the `!debug`
+  files. Tools see only the files the tags select, so run `go vet` once per tag set.
 - **Doc comments** are the comment directly before a declaration, starting with the name:
   `// Parse reads "12.50" into 1250 cents.` A package comment goes before `package` (in `doc.go` for big
   packages). Brackets make doc links: `[Parse]`, `[fmt.Sscanf]`. Indent a block to show code. A
@@ -526,6 +590,23 @@ Their names aren't keywords: a variable called `len` or `max` shadows the built-
 - Reflection: `TypeOf`/`ValueOf`, `Kind` for the category, settable only through a pointer and only for exported fields. Use it behind a small API, when generics and interfaces can't do the job.
 - `//go:embed` for files in the binary, `iota` (+ `stringer`) for enums, `init` only for registration and checks, `//go:build` + `-tags` for platform or optional code, and doc comments that start with the name.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `MyInt does not satisfy int \| float64 (possibly missing ~ for int in int \| float64)` | The constraint lists `int`, which admits only `int` itself. Write `~int` so named types built on `int` pass too. | Section 1, Constraints are type sets |
+| `invalid operation: a > b (type parameter T cannot use operator >)` | The constraint (here `any`) includes types that have no `>`. Use `cmp.Ordered`, or a union of types that all have it. | Section 1, Constraints are type sets |
+| `in call to Make, cannot infer T` | `T` appears only in the result, so no argument tells the compiler what it is. Write it out: `Make[int]()`. | Section 1, Instantiation and inference |
+| `cannot use generic type Stack[T any] without instantiation` | A generic type needs its type arguments wherever you name it: `Stack[string]`, never plain `Stack`. A generic function used as a value has the same rule. | Section 1, Generic types |
+| `panic: runtime error: range function continued iteration after function for loop body returned false` | Your iterator ignored a `false` from `yield` and called it again. Check every `yield` result and `return` at once, in adapters too. | Section 2, the paragraph under the table |
+| `panic: reflect: reflect.Value.SetString using unaddressable value` | You reflected on a copy. Start from a pointer: `reflect.ValueOf(&x).Elem()`. If the message ends `using value obtained using unexported field`, the field can't be set at all. | Section 3, Settable |
+| `panic: reflect: call of reflect.Value.NumField on ptr Value` | The argument was a pointer to a struct. Check `Kind()`, and call `Elem()` (after a nil check) before you touch the fields. | Section 3, Type vs Kind |
+| `pattern missing.txt: no matching files found` | The file isn't where `//go:embed` looks. Paths are relative to the folder of the `.go` file, and can't use `..`. | Section 4, go:embed |
+
+Still stuck? Reread the section the table points to, then the matching reading above: Go 101 for
+constraint corner cases, the iter package docs for iterators, The Laws of Reflection for `reflect`. In
+the VS Code panel, `/hint` followed by the task name gives you one hint at a time, never the answer.
+
 ## Check yourself
 
 1. What's the difference between `[T int]` and `[T ~int]`, and which should a library usually use?
@@ -537,11 +618,11 @@ Their names aren't keywords: a variable called `len` or `max` shadows the built-
 
 <details><summary>Answers</summary>
 
-1. `int` admits only `int`; `~int` admits every type whose underlying type is `int` (`type Score int`). Libraries should usually use `~int`, so callers' named types work.
-2. The type set of `any` includes types without `>` (slices, structs). Use `[T cmp.Ordered]`.
-3. A method in an interface can't declare type parameters, and a generic method never satisfies an interface method, so it can't be called through an interface.
-4. The runtime panics, because calling `yield` after it returned `false` isn't allowed. Check every result and return.
-5. `ValueOf(cfg)` holds a copy, which is not addressable, so not settable. Use `reflect.ValueOf(&cfg).Elem().Field(0).SetString("x")`, and the field must be exported.
-6. On the first line(s) of the file, before `package`, followed by a blank line. Run `go test -tags integration ./...`.
+1. `int` admits only `int`; `~int` admits every type whose underlying type is `int` (`type Score int`). Libraries should usually use `~int`, so callers' named types work. (Section 1, Constraints are type sets.)
+2. The type set of `any` includes types without `>` (slices, structs). Use `[T cmp.Ordered]`. (Section 1, Constraints are type sets.)
+3. A method in an interface can't declare type parameters, and a generic method never satisfies an interface method, so it can't be called through an interface. (Section 1, Generic methods.)
+4. The runtime panics, because calling `yield` after it returned `false` isn't allowed. Check every result and return. (Section 2, the paragraph under the table.)
+5. `ValueOf(cfg)` holds a copy, which is not addressable, so not settable. Use `reflect.ValueOf(&cfg).Elem().Field(0).SetString("x")`, and the field must be exported. (Section 3, Settable.)
+6. On the first line(s) of the file, before `package`, followed by a blank line. Run `go test -tags integration ./...`. (Section 4, Build constraints.)
 
 </details>

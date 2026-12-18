@@ -11,6 +11,30 @@
 | **Spec** | none (testing is the `go` tool and package `testing`) |
 | **Practice** | [README.md](README.md): 5 drills, HW 3, Midterm (units 0–6) |
 
+## Before you start
+
+You've written tests since [unit 0's first real program](../00-workflow/NOTES.md#3-a-first-real-program):
+a table of cases and one loop. This unit explains that shape properly and adds the tools around it. Two
+earlier ideas carry a lot of weight here. Fakes work because unit 4 had you declare small interfaces
+where they're used (its section on designing with interfaces). And the `run` pattern from
+[unit 5's section on building programs and project layout](../05-errors-packages-modules/NOTES.md#3-building-programs-and-project-layout)
+is what lets a test drive a whole command with a `bytes.Buffer`.
+
+The `testing` package is small, so the hard part isn't the API. It's deciding what to test and shaping
+code so it can be tested: taking an `io.Writer` instead of printing, depending on an interface instead of
+a database, letting a test control time. Fuzzing also asks for a new habit, since you state a property
+that holds for every input instead of listing cases. It's worth it: from this unit on every task needs
+tests, and at work a good suite is what lets you change code without being afraid of it.
+
+A good way through:
+
+1. Watch the ★ videos.
+2. Read the notes with `playground/` open and run each `go test` command yourself, including the ones
+   that fail. Seeing a failure message once makes it familiar when it's yours.
+3. Run the fuzzer from section 2 on a deliberately buggy function and watch it find an input.
+4. Answer Check yourself, then start the [practice](README.md). Section 4 is the checklist for the
+   midterm at the end of the practice page.
+
 ## Watch
 
 | | Video | Who | Length |
@@ -37,6 +61,10 @@
 
 ## 1. Testing
 
+Tests are how you change code safely: you refactor, run `go test`, and know within seconds whether the
+behaviour moved. Go builds testing into the toolchain instead of leaving it to a framework, so there are
+few rules and every Go project follows the same ones.
+
 **The rules of `go test`.** A file ending in `_test.go` is compiled only by `go test`, never into your
 program. In it:
 
@@ -49,7 +77,8 @@ program. In it:
 | `func TestMain(m *testing.M)` | optional setup and teardown around the whole package's tests |
 
 `t.Errorf` records a failure and carries on; `t.Fatalf` records it and stops *this* test. Use
-`Fatal` when the next lines would be meaningless: a nil result, a failed setup.
+`Fatal` when the next lines would be meaningless: a nil result, a failed setup. Otherwise prefer
+`Errorf`, so one run reports every broken check instead of stopping at the first.
 
 **Table-driven tests with subtests.** This is the Go house style. You write a slice of cases and one
 loop, and `t.Run` makes each case a named subtest. The package under test here is a slug maker:
@@ -95,7 +124,8 @@ ok  	scratch/slug	0.004s
 
 **Internal or external test package.** `package slug` in `slug_test.go` sees unexported names (a white-box
 test). `package slug_test` in the same folder sees only the exported API, like any importer, and is the
-better default for public packages.
+better default for public packages. A test that uses only the API breaks when the API changes, not every
+time you rename an internal helper.
 
 **Examples are tests and documentation.** An example in `package slug_test` shows up in `go doc` and on
 pkg.go.dev, and `go test` fails it if the printed output changes:
@@ -111,9 +141,11 @@ func ExampleMake() {
 ```
 
 An example without an `// Output:` comment is compiled but not run. Use `// Unordered output:` when the
-order varies (map iteration).
+order varies (map iteration). When an example fails, `go test` prints a `got:` block and a `want:` block.
+Compare them line by line. A space at the end of a line inside the output is enough to fail it, and you
+can't see it in the terminal.
 
-**Useful flags.**
+**Useful flags.** You'll use `-v` and `-run` daily; the rest earn their place when a test misbehaves.
 
 | Flag | Does |
 |------|------|
@@ -126,9 +158,14 @@ order varies (map iteration).
 | `-failfast` | stop at the first failure |
 
 `go test` also runs a subset of `go vet` first, so `Testadd` (a lower-case letter after `Test`) or
-`TestAdd(t testing.T)` (a missing `*`) fails the build.
+`TestAdd(t testing.T)` (a missing `*`) fails the build. That is deliberate: a test with a typo in its name
+would otherwise be skipped without a word, and you'd believe it passed.
 
 ## 2. Coverage, fuzzing and property tests
+
+A table of cases only checks the inputs you thought of. This section is about finding the ones you
+didn't: coverage shows code no test reached, and fuzzing and property tests throw inputs at your code
+that you'd never write by hand.
 
 **Coverage** counts which *statements* your tests executed:
 
@@ -146,8 +183,9 @@ case. 100% means every statement ran, not that every case is right. Most teams a
 then look hard at what's red. `go build -cover` also instruments a whole binary for integration runs.
 
 **Fuzzing** (built in since Go 1.18) generates inputs for you. A fuzz test states a *property* that must
-hold for every input. Here a first version of `Make` replaces each bad byte with `-`, then squeezes
-`--` into `-` once:
+hold for every input. That's the part that feels odd at first: instead of "this input gives that output",
+you write down something that must be true whatever the input is. Here a first version of `Make` replaces
+each bad byte with `-`, then squeezes `--` into `-` once:
 
 ```go
 func FuzzMake(f *testing.F) {
@@ -189,6 +227,9 @@ leaves two. The failing input is saved under `testdata/fuzz/`. Commit it, becaus
 - Good properties: a round trip (`Decode(Encode(x)) == x`), idempotence (`f(f(x)) == f(x)`), an invariant
   (output sorted, length kept), never panicking, or agreement with a slow but obvious version.
 - Without `-fuzz`, a fuzz test runs only its seeds and the saved corpus, so it's cheap to keep in CI.
+- `-fuzz` fuzzes one target in one package per run. A pattern that matches two fuzz tests stops with
+  `-fuzz matches more than one fuzz test`, and `./...` gives `cannot use -fuzz flag with multiple packages`.
+  Name the target and the package.
 
 **Property tests with `testing/quick`.** Before fuzzing, Go had `testing/quick`. It is frozen but still
 handy for a property over random values when you don't want a corpus:
@@ -209,8 +250,14 @@ The fixed `Make` (lower-case, keep `a–z0–9`, one hyphen per gap, none at the
 
 ## 3. Advanced testing: fakes, golden files, helpers
 
+Real code touches files, databases, mail servers and the clock, and those make tests slow, flaky or
+impossible to write. The tools here let you test that code anyway: helpers keep tests short, fakes stand
+in for services, golden files hold long output, synctest replaces the clock, and acceptance tests check
+the finished binary.
+
 **Helpers.** `t.Helper()` makes a failure report the *caller's* line, so a helper reads like a built-in
-assertion. Pair it with the test's own resources:
+assertion. Without it, every failure points at the same line inside the helper, and you can't tell which
+check failed. Pair it with the test's own resources:
 
 ```go
 func assertEqual[T comparable](t *testing.T, got, want T) {
@@ -255,7 +302,8 @@ func TestFiles(t *testing.T) {
 
 Never call `t.Fatal` from a goroutine you started. It only stops that goroutine, so the test can hang.
 `go vet` reports `call to (*testing.T).Fatal from a non-test goroutine`. Send the error back on a channel
-instead.
+instead. `go test` doesn't run this vet check, so a hang ends only at the default ten-minute timeout with
+`panic: test timed out after 10m0s` and a list of goroutines. Run `go vet` yourself when a test hangs.
 
 **Fakes, not mocks.** Code that talks to a database, a mail server or the clock should depend on a
 *small interface defined where it's used*. The test then passes a **fake**: a simple, working, in-memory
@@ -292,8 +340,10 @@ func TestRegister(t *testing.T) {
 }
 ```
 
-To keep a fake honest, write one *contract test*, `func testStore(t *testing.T, newStore func() Store)`,
-and run it against both the fake and the real store (unit 12 adds the real one).
+This is why unit 4 had you declare small interfaces where they're used: a two-method interface takes a
+ten-line fake, while a twenty-method one pushes you towards a mocking library. To keep a fake honest, write
+one *contract test*, `func testStore(t *testing.T, newStore func() Store)`, and run it against both the
+fake and the real store (unit 12 adds the real one).
 
 **Golden files.** For long output (a report, rendered HTML, JSON), compare against a file in `testdata/`.
 The go tool ignores that folder when building. Add a flag that rewrites the file when the change is
@@ -321,7 +371,13 @@ func TestRenderGolden(t *testing.T) {
 ```
 
 Run `go test ./report -update` once, read the golden file to check it's right, and commit it. A
-reviewer then sees every output change as a diff of the golden file.
+reviewer then sees every output change as a diff of the golden file. The reading step matters: `-update`
+writes whatever the code produces, bugs included, so a golden file nobody checked proves nothing.
+
+Two traps with golden files. A subtest's `t.Name()` contains a `/` (`TestRenderGolden/basic`), so a path
+built from it points into a folder that doesn't exist and the write fails with
+`no such file or directory`. And `-update` is a flag your test declares, so pass it only to that package:
+`go test ./... -update` makes every other package fail with `flag provided but not defined: -update`.
 
 **Testing time with `testing/synctest`** (stable since Go 1.25). Code that sleeps, ticks or times out is
 slow and flaky to test against the real clock. Inside `synctest.Test`, goroutines run in a *bubble* with a
@@ -354,8 +410,13 @@ Two fake minutes passed in no real time, and a sibling test with a one-hour time
 asserting on something a goroutine should have done "by now". This replaces `time.Sleep` in tests
 (100 Go Mistakes #86).
 
+If every goroutine in the bubble is blocked and there is no timer to jump to, nothing can ever happen,
+so the test fails at once with `panic: deadlock: all goroutines in bubble are blocked`. That's better than
+a hang: look for a channel nobody sends on or closes.
+
 **Acceptance tests** check the *built program* from outside, the way a user or another service sees it.
-Build the binary once in `TestMain`, then run it with `os/exec`:
+They catch what unit tests can't: flags wired wrongly in `main`, output sent to the wrong stream, a wrong
+exit status. Build the binary once in `TestMain`, then run it with `os/exec`:
 
 ```go
 var binary string // the real program, built once for every test
@@ -410,9 +471,13 @@ BenchmarkMake-4   	  521631	      2012 ns/op	     104 B/op	       4 allocs/op
 
 **Keeping a suite healthy.** Tests must not depend on each other or on order (`-shuffle=on`), on the
 real clock (synctest), on the network (`httptest`, unit 11) or on shared global state. A flaky test is a
-bug: run it `-count=50 -race` to reproduce it, then fix or delete it.
+bug: run it `-count=50 -race` to reproduce it, then fix or delete it. Left alone, it teaches the whole
+team to re-run failures instead of reading them, and then real failures get ignored too.
 
 ## 4. Midterm review (units 0–6)
+
+This is the first time you'll put seven units together without hints, so find your weak spots before you
+start rather than halfway through.
 
 The midterm (see README) asks for a small, tested program and a written part. Check yourself against
 this list. Each line names the unit and the matching 100 Go Mistakes entries.
@@ -427,6 +492,9 @@ this list. Each line names the unit and the matching 100 Go Mistakes entries.
 | 5 | wrap with `%w`, check with `errors.Is`/`errors.AsType`, package layout, `internal/` | #12–15, #49–54 |
 | 6 | table tests, fuzz properties, fakes, golden files, synctest | #82–90 |
 
+Any row you can't do with confidence is where to start: reread that unit's notes, redo its Predict items
+without looking at your old answers, and read the mistakes listed beside it.
+
 ## Key points
 
 - Tests live in `_test.go` files: `TestXxx`, `ExampleXxx`, `FuzzXxx`, `BenchmarkXxx`. `go test` also runs key vet checks.
@@ -439,6 +507,23 @@ this list. Each line names the unit and the matching 100 Go Mistakes entries.
 - `testing/synctest` gives time-based code a fake clock: no sleeps, no flakes.
 - Acceptance tests build and run the real binary. Keep them few; keep unit tests many.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `[no test files]` or `[no tests to run]` | The file name doesn't end in `_test.go`, or the `-run` pattern matches no test. `go test -list . ./pkg` shows the names Go found. | Section 1, The rules of `go test` |
+| `wrong signature for TestAdd, must be: func TestAdd(t *testing.T)` or `Testadd has malformed name` | A test function Go can't call. Add the `*`, or capitalise the letter after `Test`. | Section 1, the note under Useful flags |
+| `--- FAIL: ExampleWrap` followed by `got:` and `want:` | The printed output differs from the `// Output:` comment, often by spacing you can't see. | Section 1, Examples are tests and documentation |
+| `-fuzz matches more than one fuzz test` or `cannot use -fuzz flag with multiple packages` | `-fuzz` works on one target in one package. Name both. | Section 2, the bullets under Fuzzing |
+| `panic: test timed out after 10m0s` | Something blocks forever: often `t.Fatal` in a goroutine you started, or a channel nobody sends on. Run `go vet`, and read the goroutine list the panic prints. | Section 3, Helpers |
+| `panic: deadlock: all goroutines in bubble are blocked` | Inside `synctest.Test`, everything waits and no timer is pending, so time can't move. | Section 3, Testing time with `testing/synctest` |
+| `open testdata/…golden: no such file or directory` | The golden file hasn't been written yet (run with `-update` once), or the path came from a subtest's `t.Name()`, which contains a `/`. | Section 3, Golden files |
+| `flag provided but not defined: -update` | `-update` reached packages that don't declare it. Pass it to the one package with the golden test. | Section 3, Golden files |
+
+Still stuck? Reread the section the table points to, then the matching reading above; `go doc testing`
+and the package's page answer most questions about a method. In the VS Code panel, `/hint` followed by
+the task name gives you one hint at a time, never the answer.
+
 ## Check yourself
 
 1. A test calls `t.Errorf` twice, then `t.Fatalf`, then `t.Errorf`. How many failure lines are printed?
@@ -450,11 +535,11 @@ this list. Each line names the unit and the matching 100 Go Mistakes entries.
 
 <details><summary>Answers</summary>
 
-1. Three. `Fatalf` stops the test, so the last `Errorf` never runs.
-2. The first is the same package and sees unexported names. The second is an external test package that sees only the exported API, like a real importer.
-3. Fix the bug, then commit the file. Plain `go test` replays it from then on, so the bug can't come back unnoticed.
-4. The fake checks behaviour (the user exists, one mail was sent), so it survives refactoring. The mock fails as soon as the implementation calls things differently.
-5. Run the test inside `synctest.Test`. The fake clock jumps whenever every goroutine is blocked, so it takes milliseconds.
-6. `empty` and `empty_title`. The pattern is an unanchored regular expression per level.
+1. Three. `Fatalf` stops the test, so the last `Errorf` never runs. (Section 1, The rules of `go test`.)
+2. The first is the same package and sees unexported names. The second is an external test package that sees only the exported API, like a real importer. (Section 1, Internal or external test package.)
+3. Fix the bug, then commit the file. Plain `go test` replays it from then on, so the bug can't come back unnoticed. (Section 2, Fuzzing.)
+4. The fake checks behaviour (the user exists, one mail was sent), so it survives refactoring. The mock fails as soon as the implementation calls things differently. (Section 3, Fakes, not mocks.)
+5. Run the test inside `synctest.Test`. The fake clock jumps whenever every goroutine is blocked, so it takes milliseconds. (Section 3, Testing time with `testing/synctest`.)
+6. `empty` and `empty_title`. The pattern is an unanchored regular expression per level. (Section 1, Table-driven tests with subtests.)
 
 </details>

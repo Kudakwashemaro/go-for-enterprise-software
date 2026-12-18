@@ -5,9 +5,24 @@
 > (`go run github.com/tetratelabs/wazero/cmd/wazero@latest run file.wasm`). The Capstone needs Docker,
 > kind, `buf` and `sqlc` (all installed) and the modules from units 12–16.
 
+This page holds more work than any other, so plan it before you start. Do Predict and Break it first,
+then the three drills in any order, then Lab 13 stage by stage. Start the capstone with Stage 0, the
+design document, and have it marked before you write service code: moving a boundary on paper is
+cheap, while moving it across three services means rewriting protos, migrations and tests. Each
+capstone stage is marked on its own, so keep the earlier stages' tests passing as you add the next. A
+score under 7 comes with a short "Fix next" list: fix those points, rerun the checks, and save again.
+
+Leave the Final for last. It has its own rules, set out under its heading, and its own marking instead
+of the usual 10-point rubric, so read them before you begin. Treat it as a review rather than
+something to cram for: reread section 5 of the notes and each unit's Key points first, then answer
+Part A without notes, as its rules ask. An answer you're unsure of is useful information. Write your
+best attempt, and when you open the notes afterwards, mark what you changed.
+
 ## 1. Predict → `answers.md`
 
-Use the Calc interpreter from the notes (precedence `+ -` = 1, `* /` = 2, prefix `-` binds tightest).
+Working out a parse by hand is the quickest test of whether the Pratt loop has really clicked, and P4
+to P6 check unsafe and runtime facts that are hard to recall exactly. Use the Calc interpreter from
+the notes (precedence `+ -` = 1, `* /` = 2, prefix `-` binds tightest).
 
 - **P1.** `2 * 3 + 4 * 5`, `10 - 4 - 3` and `-3 * 2 - 1`.
 - **P2.** Draw the tree for `2 * (3 + 4) - 1`, then give its value.
@@ -17,6 +32,10 @@ Use the Calc interpreter from the notes (precedence `+ -` = 1, `* /` = 2, prefix
 - **P6.** The runtime program from the notes runs with `GOGC=off` and no `GOMEMLIMIT`. How many GC cycles?
 
 ## 2. Break it → `_break/<name>/main.go`
+
+Each of these is the error you'll meet the first time you step outside a normal native build. Having
+caused it on purpose, you'll know from the message which boundary you crossed. Paste each exact
+message or output into `answers.md` under "Break it".
 
 | Name | Make this happen |
 |------|------------------|
@@ -50,6 +69,12 @@ $ go run ./18-special-topics-capstone/d1-astcheck -max-lines 30 ./16-cloud-nativ
 
 **Explain:** `ast.Inspect` visits nodes in what order? Why does that make "which function am I inside?" awkward, and how did you handle it?
 
+**If you get stuck:** section 2 of the notes shows `go/parser` and `ast.Inspect` at work, and
+`go doc go/ast.FuncDecl` and `go doc go/ast.Field` show where parameters and positions live. The usual
+counting bug is to count fields instead of the names in each field, which gives 2 for
+`a, b int, c string`. Put a function with unnamed parameters, such as `func f(int, string)`, in
+`testdata/` too: it catches the opposite mistake.
+
 ### d2-wasm-validate: one validator, three targets
 
 Folder: `18-special-topics-capstone/d2-wasm-validate/` with `validate/` (the package), `cmd/web/` (js/wasm),
@@ -68,6 +93,13 @@ problems such as a bad number format, an empty customer, no lines, or quantity �
 
 **Explain:** The same `validate` package runs in the browser, the CLI and (later) the server. What stops you from importing `net/http` or `os` in it, and why is that a good boundary anyway?
 
+**If you get stuck:** section 3 of the notes (WebAssembly) has the `js.FuncOf` pattern and the two
+targets side by side. Get `validate` and its tests right natively first; the three `cmd/` programs are
+then thin wrappers. In `cmd/web`, watch for two traps: a `main` that returns takes your exported
+function with it, and `js.ValueOf` accepts only the types its documentation lists (basic values,
+`js.Value`, `[]any` and `map[string]any`), so passing it a slice of your own structs panics with
+`ValueOf: invalid value`.
+
 ### d3-unsafe-or-not: measure before you reach for unsafe
 
 Folder: `18-special-topics-capstone/d3-unsafe-or-not/` (a package with benchmarks only)
@@ -85,6 +117,11 @@ version and an `unsafe.String` version:
 - [ ] No `unsafe` survives outside the benchmark file.
 
 **Explain:** State the rule you would put in a code review for using `unsafe.String`.
+
+**If you get stuck:** section 3 of the notes (unsafe) explains what `unsafe.String` shares, and unit
+10's sections on benchmarking and escape analysis cover the method. Read the `allocs/op` column from
+`-benchmem` before the timings: it shows where a copy happens at all. For the bug test, reuse one byte
+slice for two different keys, the way a loop reading records into a buffer would.
 
 ### lab13-interpreter: An Interpreter in Go (GO7 Lab 13)
 
@@ -124,6 +161,12 @@ print(max(3, 9), fib(15), adder(2)(40), len("héllo"));
 - [ ] `go run ./18-special-topics-capstone/lab13-interpreter/cmd/mini` starts a REPL with a `>> ` prompt that keeps the environment between lines. `mini file.mini` runs a file and exits with status 1 on an error.
 
 **Explain** (top of `eval/eval.go`): How does your evaluator make `adder(2)(40)` return 42 after `adder` has already returned? Name the data structure involved.
+
+**If you get stuck:** sections 1 and 2 of the notes build the same lexer, Pratt loop and evaluator for
+Calc; Mini adds more token kinds and node types to that shape. In the Pratt loop, a call is an infix
+operator: a `(` that follows an expression, binding tighter than anything else. If recursive `fib`
+reports `undefined: fib`, compare when the function value captures its surroundings with when `let`
+binds the name.
 
 ### capstone: Microservice System (GO7 Capstone)
 
@@ -181,6 +224,14 @@ Fix anything that lost data or double-charged, and explain the fix.
 - [ ] No service reads another service's tables, and no business rule lives in an adapter.
 
 **Explain** (end of `docs/design.md`): Your payment consumer crashes after charging but before acking the event. Walk through exactly what happens next, and point to the code that keeps the customer from being charged twice.
+
+**If you get stuck:** section 4 of the notes is the design toolkit, and each stage reuses an earlier
+unit: 12 for migrations and sqlc, 14 for gRPC and the gateway, 13 for JWT, rate limits and problem
+details, 15 for the outbox, idempotent consumers and the saga, 16 for traces, metrics, images and
+kind. Keep `domain` free of infrastructure imports from the first commit; `go list -deps` on the
+domain package shows whether one has crept in. When a drill loses or duplicates data, compare what
+happened with your failure table in `docs/design.md` before changing code: the gap between the two
+usually points at the bug.
 
 ### final: the Final (units 0–18)
 
@@ -270,3 +321,8 @@ func withSuffixes(base []string) ([]string, []string) {
 - [ ] Part C: every bug found and fixed, with a test or a `go run -race` output proving at least two of them.
 
 **Explain** (top of `final/answers.md`): Which unit changed how you write Go the most, and what do you now do differently?
+
+**If you get stuck:** go back to the units, not to an answer. Part A: question 1 is unit 2; 2 is units
+4 and 5; 3 is unit 4; 4 is unit 5; 5 is units 7, 8 and 10; 6 is unit 7; 7 is unit 9; 8 is units 10
+and 16; 9 is unit 17; 10 is units 15, 16 and 18. Part B draws on units 5 to 8. Part C draws on units
+2 to 5, 7 and 8.

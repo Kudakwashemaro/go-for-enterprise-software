@@ -9,6 +9,30 @@
 | **GO7 topics** | Networking with HTTP · TCP, UDP and protocol design · Writing HTTP services: routing, middleware, handlers · Web apps: templates, WebSockets, CLIs |
 | **Practice** | [README.md](README.md): 3 drills, Lab 8, Project 3 (Bitcask KV store) |
 
+## Before you start
+
+You bring three things from earlier units. Interfaces from
+[unit 4](../04-methods-interfaces/NOTES.md#3-interfaces-in-detail): a handler is any type with a
+`ServeHTTP` method, and a network connection is an `io.Reader` and an `io.Writer`. Locks from
+[unit 8](../08-concurrency-2/NOTES.md#2-conventional-synchronization-and-the-memory-model), because
+every request runs in its own goroutine. And [context from unit 7](../07-concurrency-1/NOTES.md#4-context),
+which is how a cancelled request stops the work it started.
+
+The hard part of this unit is that network mistakes rarely fail loudly. A client without a timeout
+works until the day the other side stops answering. A response body you forget to close costs nothing
+in a short test and runs a long-lived program out of connections. A handler that updates a shared map
+passes every test until `-race` or real traffic finds it. This is the Go you'll write most at work, so
+the habits here pay off on the first service you run.
+
+A way through:
+
+1. Watch the ★ videos. Mat Ryer's talk shapes section 3 and comes back in unit 13.
+2. Read the notes with a terminal open. Run the smallest server from section 1, try it with `curl`, and
+   stop it with Ctrl-C before you start the next one: a server left running keeps its port.
+3. Answer Check yourself without looking.
+4. Then start the [practice](README.md). No services need to be running: every test starts its own
+   server with `httptest` or on `127.0.0.1:0`.
+
 ## Watch
 
 | | Video | Who | Length |
@@ -35,6 +59,10 @@
 - [Bitcask: A Log-Structured Hash Table](https://riak.com/assets/bitcask-intro.pdf): the 6-page paper behind Project 3.
 
 ## 1. Networking with HTTP
+
+Most Go services spend their day answering HTTP requests and calling other HTTP APIs, so `net/http` is
+the package you'll use most at work. The standard library is enough for production, but its most
+convenient defaults are meant for scripts. This section shows where they stop being safe.
 
 `net/http` is both a production-grade client and a production-grade server. The smallest server:
 
@@ -63,7 +91,8 @@ Hello from /gophers
 
 A handler is anything with `ServeHTTP(http.ResponseWriter, *http.Request)`. `http.HandlerFunc` turns a
 plain function into one. Each request runs in its own goroutine, so handlers that share state need
-locks (unit 8).
+locks (unit 8). If you come from Node.js, this is the surprise: two requests can be inside the same
+handler at the same moment, and `go test -race` is how you find out you forgot.
 
 **The client.** `http.Get` is fine for scripts. In real code, use a `Client` with a timeout (the default
 client has none and can hang forever), build the request with a context, close the body, and check the
@@ -98,15 +127,26 @@ true GET http://127.0.0.1:41541/9999/info.0.json: 404 Not Found
 ```
 
 `Comic` used a struct tag (`json:"safe_title"`) to map a JSON name to a Go field. Fields the struct
-doesn't declare (`year`) are ignored. Since Go 1.27 a closed `Response.Body` drains a little unread
+doesn't declare (`year`) are ignored.
+
+The `defer resp.Body.Close()` sits right after the error check so that it runs on every path,
+including the early return for a bad status. Each open body keeps its connection busy. Forget the
+`Close` in a loop of requests and the program eventually fails with `socket: too many open files`.
+Since Go 1.27 a closed `Response.Body` drains a little unread
 data, so the connection can be reused. Always `Close`, and read to the end when you can.
 `encoding/json` now runs on the new v2 engine, and decoding is noticeably faster. The v1 API you use is
 unchanged.
 
 **Testing HTTP code without a network:** `httptest.NewServer(handler)` starts a real server on a free
 local port, and `httptest.NewRecorder()` captures one handler call in memory. Use them in every task.
+They keep tests fast and repeatable, and they let a tool with a base-URL setting talk to a fake of the
+real service instead of the internet.
 
 ## 2. TCP, UDP and protocol design
+
+HTTP is one protocol on top of TCP. When HTTP doesn't fit, as with a chat server, a database's wire
+protocol or a key-value store's own front end, you work one level down with the `net` package. What you
+learn here also explains much of how HTTP behaves.
 
 Below HTTP sits `net`. A TCP server is a loop of `Accept` calls with one goroutine per connection.
 A `net.Conn` is an `io.Reader` and an `io.Writer`, so `bufio`, `fmt` and `io.Copy` all work on it:
@@ -143,10 +183,12 @@ go net -> GO NET
 
 `net.Listen("tcp", "127.0.0.1:0")` picks a free port, and `ln.Addr()` tells you which. Use it in tests.
 Deadlines (`SetDeadline`, `SetReadDeadline`) are how network code avoids hanging forever. A read past
-the deadline returns an error that satisfies `os.IsTimeout`.
+the deadline returns an error that satisfies `os.IsTimeout`, and its message ends in `i/o timeout`.
 
 **TCP is a byte stream, not messages.** One `Write` of 100 bytes can arrive as two reads of 50 bytes.
-So every protocol needs *framing*, a way to find where a message ends:
+This bug hides for a long time: on your own machine small writes usually arrive whole, so code that
+treats one `Read` as one message works until it meets a real network or a bigger message. So every
+protocol needs *framing*, a way to find where a message ends:
 
 - Delimiters, such as one message per line (`\n`). Simple, human-readable and `nc`-friendly, but a
   payload can't contain the delimiter.
@@ -190,6 +232,10 @@ if order matters.
 
 ## 3. Writing HTTP services: routing, middleware, handlers
 
+A real service is more than one handler. It routes many paths, applies the same checks to every
+request, and has to stay testable as it grows. Since Go 1.22 the standard `ServeMux` does the routing
+most services need, and a few habits keep the rest manageable.
+
 **Routing (Go 1.22+).** `http.ServeMux` patterns take an optional method, a host, and wildcards:
 
 ```go
@@ -214,7 +260,9 @@ mux.HandleFunc("GET /{$}", s.home)                   // exactly "/", not every p
 `GET` patterns also answer `HEAD`. A pattern ending in `/` matches every path below it, and
 `GET /static` then redirects to `/static/`. Two patterns that match the same requests panic at start-up
 (`... conflicts with pattern ...`), so routing mistakes surface immediately. You rarely need a
-third-party router now.
+third-party router now. The pattern people most often get wrong is the home page: `"/"` or `"GET /"`
+ends in a slash, so it matches every path and quietly answers requests that should be 404s. Use
+`"GET /{$}"` for the root alone.
 
 **Handlers that are easy to test** (Mat Ryer's shape). Dependencies go in a struct or a constructor,
 never in globals. Handlers decode, call the domain code, and encode. One helper writes all JSON:
@@ -229,10 +277,13 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 ```
 
 Limit request bodies with `http.MaxBytesReader(w, r.Body, n)`. `WriteHeader` can be called once; a second
-call logs `http: superfluous response.WriteHeader call`.
+call logs `http: superfluous response.WriteHeader call`. Order matters inside `writeJSON` for the same
+reason: a header set after `WriteHeader`, or after the first `Write` (which calls it for you), is
+dropped without any error.
 
-**Middleware** is a function from handler to handler. It wraps the mux to add logging, panic recovery,
-request IDs, auth (unit 13) and so on:
+**Middleware** is a function from handler to handler. It's how you apply one rule to every route
+without repeating it in each handler. It wraps the mux to add logging, panic recovery, request IDs,
+auth (unit 13) and so on:
 
 ```go
 // fragment
@@ -254,7 +305,8 @@ To log the status code, wrap the `ResponseWriter` in a struct that embeds it and
 `WriteHeader`. The logging middleware printed `level=INFO msg=request method=POST path=/items/7 status=405`.
 
 **Test through the real router** with `httptest.NewServer(newServer(...))`, so patterns and middleware
-are tested too. `t.Context()` gives each request a context that is cancelled when the test ends:
+are tested too. A test that calls a handler function directly would miss a wrong pattern or a missing
+middleware. `t.Context()` gives each request a context that is cancelled when the test ends:
 
 ```go
 // fragment
@@ -280,14 +332,21 @@ srv := &http.Server{
 log.Fatal(srv.ListenAndServe())
 ```
 
-Graceful shutdown, configuration, validation and auth come in unit 13. For browser-facing forms, Go 1.25's
+Unit 13's section on hardening explains which timeout covers which part of a request. Graceful
+shutdown, configuration, validation and auth come in unit 13 too. For browser-facing forms, Go 1.25's
 `http.CrossOriginProtection` rejects cross-site POSTs (CSRF) without tokens.
 
 ## 4. Web apps: templates, WebSockets, CLIs
 
+Not every service speaks only JSON. Admin pages and internal tools render HTML, live pages need the
+server to push messages, and most services ship with a command-line tool beside them. Go covers all
+three with small pieces that are safe by default once you know which piece to pick.
+
 **html/template** renders HTML and escapes every value for the place it lands: HTML text, an attribute,
-a URL or JavaScript. Use `text/template` only for non-HTML output. Templates live in files and are
-embedded into the binary with `//go:embed`:
+a URL or JavaScript. Use `text/template` only for non-HTML output. The two packages have the same API,
+so an editor's auto-import can add either one: check the import line of every web template, because
+the wrong one is a security bug that compiles. Templates live in files and are embedded into the
+binary with `//go:embed` (unit 9):
 
 ```
 {{define "layout"}}<h1>{{.Title}}</h1>
@@ -349,10 +408,14 @@ func echo(w http.ResponseWriter, r *http.Request) {
 
 A Go client calls `websocket.Dial(ctx, "ws://host/path", nil)`. The test printed `hello -> HELLO`. For
 broadcasting to many clients, keep one goroutine per connection writing from its own channel (a *hub*),
-so a slow client can't block the others. Drop clients whose channel is full.
+so a slow client can't block the others. Drop clients whose channel is full. A hub is a long-lived
+goroutine, so give it a way to stop (a context or a `Close` method), or it outlives every test that
+starts one.
 
 **Command-line tools** use the `flag` package. Put the work in `run(args, stdout) error` so tests can
-call it, and keep `main` to parsing the result and exiting:
+call it, and keep `main` to parsing the result and exiting. It's the `run` shape from unit 5 with a
+`FlagSet` of its own: `flag.ContinueOnError` makes `Parse` return the error instead of exiting, so a
+test can check it:
 
 ```go
 // fragment
@@ -396,6 +459,22 @@ completion when a tool outgrows `flag`.
 - `html/template` escapes by context. Parse once, embed the files, and test that every template executes.
 - CLIs: `run(args, stdout) error` plus `flag.NewFlagSet`, with exit codes 0, 1 and 2.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `dial tcp 127.0.0.1:9000: connect: connection refused` | Nothing listens on that port: the server isn't running yet, crashed at start-up, or listens on another address. Start it first and check the address it logs. | Section 2 |
+| `listen tcp :8080: bind: address already in use` | An earlier run still holds the port, often one started with `&` or left in another terminal. Stop it or pick another port. In tests, listen on `127.0.0.1:0`. | Section 2 |
+| `context deadline exceeded (Client.Timeout exceeded while awaiting headers)` | The client's timeout fired before the server answered: the server is slow or stuck, or the handler never writes a response. | Section 1, The client |
+| `socket: too many open files` after many requests | Response bodies aren't closed, so every request keeps its connection. Put `defer resp.Body.Close()` right after the error check. | Section 1, The client |
+| `WARNING: DATA RACE` under `-race`, or `fatal error: concurrent map writes` | Two handler goroutines touched the same map or counter. Guard it with a mutex, or let one goroutine own it. | Section 1; unit 8 |
+| `panic: pattern "GET /items/{name}" … conflicts with pattern "GET /items/{id}"` | Two routes match the same requests. The panic names the file and line of both registrations. | Section 3, Routing |
+| Unknown paths get your home page instead of a 404 | The home page is registered as `"/"` or `"GET /"`, which matches every path. Use `"GET /{$}"`. | Section 3, Routing |
+| `httptest.Server blocked in Close after 5 seconds, waiting for connections` | A handler is still running when the test ends: blocked on a channel or a lock, or waiting without watching `r.Context()`. | Section 3, Test through the real router |
+
+Still stuck? Reread the section the table points to, then try the matching reading above. In the VS
+Code panel, `/hint` followed by the task name gives you one hint at a time, never the answer.
+
 ## Check yourself
 
 1. `resp, err := client.Do(req)` returns `err == nil` and `resp.StatusCode == 503`. What must your code still do?
@@ -407,11 +486,11 @@ completion when a tool outgrows `flag`.
 
 <details><summary>Answers</summary>
 
-1. Close the body and treat the status as a failure: return an error that includes `resp.Status`, maybe retry later. `Do` errors only on transport failures (DNS, refused connection, timeout).
-2. TCP may split or merge writes, so one `Read` can return half a message or two messages. Frame the protocol (newline-delimited with `bufio.Scanner`, or a length prefix read with `io.ReadFull`).
-3. `/users/me` is more specific, so it wins. `DELETE /users/me` gets 405 Method Not Allowed with `Allow: GET, HEAD`.
-4. It sets no timeouts, so slow or idle clients can hold connections and goroutines forever. Use an `http.Server` with `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout` and `IdleTimeout`, plus graceful shutdown (unit 13).
-5. `&lt;img src=x onerror=alert(1)&gt;`, which displays as text. `text/template` would emit the tag unchanged, so the script would run (XSS).
-6. Tests can call `run` with any arguments and a `bytes.Buffer`, and check the output and error without starting a process or calling `os.Exit`.
+1. Close the body and treat the status as a failure: return an error that includes `resp.Status`, maybe retry later. `Do` errors only on transport failures (DNS, refused connection, timeout). (Section 1, The client.)
+2. TCP may split or merge writes, so one `Read` can return half a message or two messages. Frame the protocol (newline-delimited with `bufio.Scanner`, or a length prefix read with `io.ReadFull`). (Section 2, TCP is a byte stream.)
+3. `/users/me` is more specific, so it wins. `DELETE /users/me` gets 405 Method Not Allowed with `Allow: GET, HEAD`. (Section 3, Routing.)
+4. It sets no timeouts, so slow or idle clients can hold connections and goroutines forever. Use an `http.Server` with `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout` and `IdleTimeout`, plus graceful shutdown (unit 13). (Section 3, Production servers.)
+5. `&lt;img src=x onerror=alert(1)&gt;`, which displays as text. `text/template` would emit the tag unchanged, so the script would run (XSS). (Section 4, html/template.)
+6. Tests can call `run` with any arguments and a `bytes.Buffer`, and check the output and error without starting a process or calling `os.Exit`. (Section 4, Command-line tools.)
 
 </details>

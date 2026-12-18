@@ -4,11 +4,19 @@
 
 Run every command from the workbook root (the folder with `go.mod`) unless a task says otherwise.
 First check your tools once: `go version` should say `go1.27` or later, and `staticcheck -version` should
-print a version.
+print a version. If either command isn't found, fix that before anything else; the notes' "If you get
+stuck" table covers the usual causes.
+
+Work through the page in order. Predict and Break it go into `answers.md`, which can be marked too, but
+their real value is that you'll have seen the errors before you meet them in your own code. When you
+save a Build task, Claude offers to mark it. A score under 7 comes with a short "Fix next" list: fix
+those points, save, and it's marked again.
 
 ## 1. Predict → `answers.md`
 
-Write `00-workflow/answers.md`: for each item, your prediction first, then what actually happened.
+Guessing before you run is the quickest way to find gaps in your understanding: a wrong guess shows you
+exactly what to reread. Write `00-workflow/answers.md`: for each item, your prediction first, then what
+actually happened.
 
 - **P1.** A folder holds `main.go`, which calls `helper()`, and `helper.go`, which defines it. What does `go run main.go` print? And `go run .`?
 - **P2.** `fmt.Println("a", 1, true)`
@@ -18,7 +26,9 @@ Write `00-workflow/answers.md`: for each item, your prediction first, then what 
 
 ## 2. Break it → `_break/<name>/main.go`
 
-Make each error happen, then paste the exact message into `answers.md` under "Break it".
+Causing these errors on purpose, when you know the cause, means you'll recognise them at once when they
+turn up by accident. Make each error happen, then paste the exact message into `answers.md` under
+"Break it".
 
 | Name | Make this happen |
 |------|------------------|
@@ -53,6 +63,10 @@ Home dir   : /home/you
 
 **Explain** (comment at the top of main.go): What does the `.` in `go run .` mean, and why can't two programs with a `main` function share one folder?
 
+**If you get stuck:** every function you need is named in "Done when", and `go doc os.Getwd` shows what
+it returns, error included. If the labels won't line up, the width belongs in the format verb, not in
+spaces typed into the label.
+
 ### d2-greet: arguments and errors
 
 Folder: `00-workflow/d2-greet/`
@@ -75,6 +89,10 @@ greet: bad age "abc": strconv.Atoi: parsing "abc": invalid syntax   (standard er
 - [ ] The message is built by a function `main` calls, not inline in `main`.
 
 **Explain:** Why is the name in `os.Args[1]` and not `os.Args[0]`?
+
+**If you get stuck:** check how many elements `os.Args` holds before you index into it; printing
+`os.Args` once shows you what's in it. The first real program in section 3 of the notes has the shape
+to follow: the message built in its own function, with `main` doing the input and output.
 
 ### lab0-workflow: Workflow and Go Basics (GO7 Lab 0)
 
@@ -111,3 +129,8 @@ Buzz
 - [ ] `gofmt -l`, `go vet` and `staticcheck` are clean.
 
 **Explain:** `go build` made a file of a few megabytes for a program of 30 lines. What's inside it that a Java `.class` file doesn't carry, and why does that make deploying Go simple?
+
+**If you get stuck:** Part A is the first real program from section 3 of the notes with different
+logic. Write `fizzbuzz` and its table test first, then `main`. The order of the checks inside
+`fizzbuzz` matters, so put 15 in your table early. For Part B, run each command from the workbook root
+and paste exactly what it prints, errors included.

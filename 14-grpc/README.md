@@ -8,7 +8,18 @@ Each task folder is its own buf module (`buf.yaml`, `buf.gen.yaml`, `proto/`, `g
 inside the task folder and `go` from the workbook root. Commit the generated `gen/` code, so that
 `go build ./...` works without buf. `go_package` paths start with `practice/14-grpc/<task>/gen/`.
 
+Work through the page in order: d1 sets up the buf loop that the lab and the homework reuse. Before you
+start, check the tools: `buf --version` should print a version, and `which protoc-gen-go protoc-gen-go-grpc grpcurl`
+should find all three in `~/go/bin`. After every change to a `.proto` file, run `buf lint` and
+`buf generate` in the task folder, then `go vet` and `go test` on the task from the workbook root. While
+a server is running, `grpcurl -plaintext <addr> list` is the quickest way to see that it's up. A score
+under 7 comes with a short "Fix next" list: fix those points, save, and the task is marked again.
+
 ## 1. Predict → `answers.md`
+
+Each item is a behaviour you'll lean on while debugging a gRPC service, and a wrong guess here shows
+you what to reread before it turns up as a puzzling bug in a handler. Write your prediction first, then
+what actually happened.
 
 - **P1.** `var inv *invoicev1.Invoice; fmt.Println(inv.GetId() == "", inv.GetTotalCents())`
 - **P2.** `fmt.Println(status.Code(nil), status.Code(errors.New("boom")))`
@@ -18,6 +29,9 @@ inside the task folder and `go` from the workbook root. Commit the generated `ge
 - **P6.** Through gRPC-Gateway, an `int64 total_cents = 3` field with value 6897 appears in the JSON as what?
 
 ## 2. Break it → `_break/<name>/` (Go errors in `main.go`; buf errors pasted from a scratch copy of your proto)
+
+Half of these errors come from buf rather than the Go compiler and read quite differently; seeing each
+one on purpose, when you know the cause, means you'll recognise it when your own change triggers it.
 
 | Name | Make this happen |
 |------|------------------|
@@ -45,6 +59,11 @@ Write `proto/payments/v1/payments.proto` for a small payments API: `CreatePaymen
 
 **Explain:** Why can you safely rename a field in a `.proto` file but never change its number?
 
+**If you get stuck:** section 1 of the notes has every rule `buf lint` enforces here, and each lint
+message names what it wants instead. Save a copy of your first version before you change anything, or
+`buf breaking` has nothing to compare against. In the JSON test, don't compare the whole output string:
+`protojson` deliberately varies its whitespace, so check the one field you care about.
+
 ### lab10-grpc: gRPC (GO7 Lab 10)
 
 Folder: `14-grpc/lab10-grpc/` · `cmd/server`, `cmd/client`, `server/` (the implementation), `proto/invoice/v1/`
@@ -62,6 +81,12 @@ filtered by customer), `ImportLines` (client streaming, returns line count and t
 - [ ] `LOG.md`: `grpcurl … list`, a health check, and one call per RPC (client streaming with `-d @` and several JSON objects).
 
 **Explain:** When the client's deadline expires in the middle of `ListInvoices`, what does the client see, what does the server's handler see, and why must the handler check `stream.Context()`?
+
+**If you get stuck:** add one RPC at a time, each with its `bufconn` test, before any interceptors;
+section 2 of the notes follows the same order. In the tests, the client's target must be
+`passthrough:///bufnet` (section 2, Operating it explains why). The usual gap is auth installed only on
+the unary chain, so write the streaming `Unauthenticated` test early. For `SIGTERM`, reuse unit 13's
+shutdown shape with the health server and `GracefulStop` in place of `http.Server.Shutdown`.
 
 ### hw5-grpc-service: A gRPC Service (GO7 HW 5)
 
@@ -84,3 +109,9 @@ An inventory service, `inventory.v1.InventoryService`, served over gRPC *and* RE
 - [ ] `README.md` in the folder: how to run, three `grpcurl` and three `curl` examples with real output.
 
 **Explain:** Why does v2 get a new package instead of changing v1 in place, and what would tell you it's safe to remove v1?
+
+**If you get stuck:** get the gRPC side working and tested before you add the gateway; section 3 of the
+notes has the annotations and the `deps` they need (run `buf dep update` once after adding them). For
+`WatchStock`, think of one buffered channel per watcher and a send that gives up instead of waiting
+(unit 8's patterns); the trap is sending to watchers while holding the lock that `AdjustStock` needs.
+v2 is a second proto package with its own folder, registered on the same `grpc.Server` next to v1.

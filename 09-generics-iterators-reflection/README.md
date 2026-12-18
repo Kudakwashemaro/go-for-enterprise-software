@@ -4,9 +4,19 @@
 
 Tests are required for every task. Run `go test` on the task folder before you save the last file.
 
+This page has more tasks than most, and they build on each other. Do Predict and Break it first, then
+the drills in order: d1 to d3 practise generics, d4 iterators, d5 reflection and d6 the odds and ends.
+Ex 6 and Lab 7 then use all of it, so leave them until the drills have passed. Run `go vet` and
+`go test` on the task folder every time, adding `-race` for d2, whose cache is shared between
+goroutines. A score under 7 comes with a short "Fix next" list: work through it, save, and the task is
+marked again.
+
 ## 1. Predict → `answers.md`
 
-Write `09-generics-iterators-reflection/answers.md`: your prediction first, then what happened.
+Generics and iterators both hide work from view: the compiler picks type arguments, and the runtime
+calls your loop body from inside another function. Predicting first, then running, shows you exactly
+where your picture of that hidden work is wrong. Write `09-generics-iterators-reflection/answers.md`:
+your prediction first, then what happened.
 
 - **P1.** With `func Zero[T any]() T { var z T; return z }`, what does
   `fmt.Printf("%q %v %v\n", Zero[string](), Zero[*int](), Zero[[]int]() == nil)` print?
@@ -35,6 +45,8 @@ Write `09-generics-iterators-reflection/answers.md`: your prediction first, then
 
 ## 2. Break it → `_break/<name>/main.go`
 
+Generics errors are long and talk about type sets, and two of these failures only show up at run time,
+so meeting each one on purpose, when you know the cause, makes it readable when it turns up in a task.
 Paste the exact message for each into `answers.md`.
 
 | Name | Make this happen |
@@ -73,6 +85,12 @@ Use them with `type Cents int64` and with `float64`.
 
 **Explain** (comment at the top of main.go): What does `~int64` mean in a constraint, and what would `Sum(Cents(1), Cents(2))` do without it?
 
+**If you get stuck:** the constraint table in section 1 of the notes tells you what each constraint
+allows inside the body, so check it before you pick one. In `Average`, dividing one `T` by another
+truncates when `T` is an integer type, so think about where the conversion to `float64` goes, and
+handle the empty case before any division. To run one table for two types, the case struct and the
+test loop can take a type parameter too (section 1, Generic types).
+
 ### d2-ttl-cache: a generic cache with expiry
 
 Folder: `09-generics-iterators-reflection/d2-ttl-cache/`
@@ -98,6 +116,13 @@ func (c *Cache[K, V]) All() iter.Seq2[K, V] // live entries only, in any order
 
 **Explain:** Why pass `now func() time.Time` in, instead of calling `time.Now()` inside the cache? And why must `All` not hold the mutex while it yields?
 
+**If you get stuck:** get it right on one goroutine first. The fake clock is a `time.Time` variable in
+the test, plus a `now` func that returns it, so the test moves time by changing the variable. Store
+each entry's expiry time and decide whether an entry is gone *at* that instant or just after; the
+ttl−1ns and ttl test settles it, so write that test before the code. `SortedMap` in section 1 shows a
+generic type with an `All` iterator. Yours also skips expired entries, and it has to reach `yield`
+without holding the lock (unit 8 covers `sync.Mutex`).
+
 ### d3-optional: a Go 1.27 generic method
 
 Folder: `09-generics-iterators-reflection/d3-optional/`
@@ -117,6 +142,12 @@ fmt.Println(port.OrElse(0)) // 4
 - [ ] A comment shows the interface you *can't* write for it, and the compiler message you got trying.
 
 **Explain:** Before Go 1.27, why did `Map` have to be a package-level function? Why can't an `Option[T]` be passed as an interface that has `Map`?
+
+**If you get stuck:** the `Result[T]` program in section 1 (Generic methods) has the same shape: a
+type with one parameter, and a method that declares its own. `None` needs its type argument written
+out, `None[string]()`, because no argument tells the compiler what `T` is (section 1, Instantiation
+and inference). Try the interface for the comment in a `_break/` folder, not in the task folder, so
+the task still builds.
 
 ### d4-iterators: iterator adapters
 
@@ -149,6 +180,12 @@ $ printf 'ok\nERROR disk full\nok\nerror net down\nERROR cpu hot\nERROR mem low\
 - [ ] No adapter calls `yield` after it returned `false`.
 
 **Explain:** Why is `Count(1)`, an endless sequence, safe to pass to `Zip`?
+
+**If you get stuck:** write and test `Count` and `Take` first. `Fib` and `Take` in section 2 of the
+notes are the pattern, and the other adapters share their skeleton. For the test that counts pulls,
+the source is an iterator that adds one to a counter each time it yields. The trap in every adapter
+is the `yield` result: check it and return at once, and keep counters inside the returned function so
+a second range starts fresh (section 2, the four habits).
 
 ### d5-validate: struct tags with reflection
 
@@ -187,6 +224,11 @@ validate: int is not a struct
 
 **Explain:** `Validate` works for any struct without generics. What do you lose compared with writing a `Validate() error` method by hand on each type?
 
+**If you get stuck:** sort out the argument before the fields: a struct, a pointer to one, a nil
+pointer, or anything else. Skip that and `NumField` panics (section 3, Type vs Kind). Then walk the
+fields the way section 3's `Config` program does. The expected output shows none of `ErrInvalid`'s own
+text, so check what your error prints as well as what `errors.Is` matches (unit 5, section 1).
+
 ### d6-buildinfo: embed, iota, build tags, doc comments
 
 Folder: `09-generics-iterators-reflection/d6-buildinfo/`, with package `level` in `level/`, a `VERSION` file containing `1.0.0`, and `templates/hello.txt` and `templates/bye.txt`
@@ -210,6 +252,13 @@ templates: bye.txt hello.txt
 
 **Explain:** What's in the binary that wasn't there before `//go:embed`, and when would you read files at run time instead?
 
+**If you get stuck:** the `odds` program in section 4 of the notes has every piece. The usual blockers
+are the `embed` import (a blank import is enough for a `string`, but `embed.FS` names the package),
+embed paths written relative to the wrong folder, and a stale `level_string.go`: rerun
+`go generate ./09-generics-iterators-reflection/d6-buildinfo/...` whenever `Level` changes. The
+`templates:` line appears only in the debug build, so the code that prints it belongs with the other
+debug-only code.
+
 ### ex6-collections: Generic Collections
 
 Folder: `09-generics-iterators-reflection/ex6-collections/`
@@ -227,6 +276,11 @@ Build a small generic toolkit and a `main` that exercises every part of it, one 
 - [ ] Table-driven tests for `Stack`, `Set` and the three functions are in `*_test.go`.
 
 **Explain:** `Set` stores `map[T]struct{}`. Why `struct{}` and not `bool`, and why must `T` be `comparable` while `Stack`'s `T` can be `any`?
+
+**If you get stuck:** for the zero `Set` to be ready to use, look at how `SortedMap.Put` in section 1
+of the notes deals with a nil map. `MapTo` has the same shape as `Result.Then` (section 1, Generic
+methods). If `Max` rejects `type Score float64`, look at how your `Ordered` lists its types (section 1,
+Constraints are type sets).
 
 ### lab7-csvtable: Generics, Iterators and Reflection (GO7 Lab 7)
 
@@ -292,3 +346,9 @@ top 3 sales:
 - [ ] `go vet`, `staticcheck` and `gofmt -l` are clean.
 
 **Explain** (comment at the top of main.go): Which parts of this lab needed reflection, which needed generics, and which needed iterators? Could `Decode` have been written without reflection?
+
+**If you get stuck:** build it in layers and test each before the next: `SumBy` and `TopN` first
+(they need no CSV), then the step that reads the header and works out which field goes with which
+column, then `Decode` as an `iter.Seq2` over the rows `encoding/csv` gives you. Fill each row through
+a pointer to a new `T`, or reflection refuses to set its fields (section 3, Settable). And
+`slices.SortFunc` sorts in place, which is why `TopN` has a test that its input is unchanged.

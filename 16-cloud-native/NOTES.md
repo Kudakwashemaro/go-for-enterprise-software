@@ -12,6 +12,33 @@
 All the code in this unit comes from one example service, `hello`, built and run on Go 1.27.1, Docker,
 kind (Kubernetes v1.37) and controller-runtime v0.25. Its handlers are the ones from unit 13.
 
+## Before you start
+
+This unit takes the service shape from [unit 13](../13-production-apis/NOTES.md) (config from the
+environment, slog, a `run()` function and graceful shutdown) and ships it. The handlers stay as they
+are; what's new is everything around them. Contexts from unit 7 carry the trace spans in section 3, and
+the table-driven tests from [unit 6](../06-testing/NOTES.md#1-testing) are how you'll test the CLI and
+the controller.
+
+The hard part is the number of tools: Docker, kind, kubectl, Prometheus, OpenTelemetry, GitHub Actions,
+Cobra and controller-runtime, each with its own config format and its own error messages. Few of the
+ideas are difficult on their own. What makes them hard is that a failure in one layer (an image the
+cluster can't pull, a probe on the wrong port) shows up as a symptom in another. It's worth the effort,
+because this is the work that turns code that runs on your laptop into a service other people can run.
+
+A good way through:
+
+1. Watch the ★ videos. If Kubernetes is new to you, watch TechWorld with Nana's introduction before the
+   probes video.
+2. Read one section at a time and run its example before moving on. Check Docker first (`docker ps`
+   should answer without an error), then create a kind cluster and check that `kubectl get nodes` shows
+   one node, `Ready`.
+3. When something in the cluster fails, go from the outside in: `kubectl get pods`, then
+   `kubectl describe pod <name>` (read the events at the bottom), then `kubectl logs <name>`. The If you
+   get stuck table follows the same order.
+4. Answer Check yourself without looking, then start the [practice](README.md). Delete the kind cluster
+   when you stop for the day, since it holds on to memory while it runs.
+
 ## Watch
 
 | | Video | Who | Length |
@@ -43,6 +70,10 @@ kind (Kubernetes v1.37) and controller-runtime v0.25. Its handlers are the ones 
 - [The Kubebuilder Book](https://book.kubebuilder.io/) and [controller-runtime](https://pkg.go.dev/sigs.k8s.io/controller-runtime).
 
 ## 1. Containers: multi-stage builds, distroless, Compose
+
+A container image is how most teams ship a service today, and Go makes unusually small and safe ones.
+This section shows how to build one, why each line of the Dockerfile is there, and how to run the
+service next to its dependencies on your laptop.
 
 A container is an ordinary Linux process with a restricted view: its own filesystem root, process IDs
 and network (namespaces), and capped CPU and memory (cgroups). Liz Rice builds one in Go in 40 minutes.
@@ -107,15 +138,21 @@ services:
 
 `docker compose up -d --build`, then `curl localhost:18091/hello/compose` prints `mhoro, compose`.
 Prometheus's `up` query shows the `hello` target at 1. `docker compose down` removes it all. Inside the
-compose network, services reach each other by service name (`hello:8080`).
+compose network, services reach each other by service name (`hello:8080`). That is the address the
+scrape target in `prometheus.yml` needs. Inside the Prometheus container, `localhost` is Prometheus
+itself, and `18091` is a port on your machine, not on the compose network.
 
 **ko** builds Go images without a Dockerfile or Docker build. It compiles on your machine and layers
 the binary onto a distroless base:
 `KO_DOCKER_REPO=kind.local KIND_CLUSTER_NAME=dev ko build -B ./cmd/hello` loads the image straight into a
-kind cluster. Use a Dockerfile when you need control over the build, and ko when you just want the Go
+kind cluster. Use a Dockerfile when you need control over the build, and ko when all you need is the Go
 binary shipped.
 
 ## 2. Kubernetes for Go services
+
+Kubernetes is where most Go services run in production. You need only a handful of its objects, but
+you do need to understand the conversation between your process and the cluster: probes, signals and
+resource limits. Get those right and a rollout becomes a non-event.
 
 Kubernetes runs your containers on a cluster and keeps them in the state you *declare*. You post
 objects to the API server. Controllers compare each object's spec (desired) with the world (actual)
@@ -129,8 +166,10 @@ and act until they match. The objects a Go service needs:
 | ConfigMap / Secret | configuration and credentials, injected as env vars or files |
 
 **A local cluster:** `kind create cluster --name dev`, then `kind load docker-image hello:v0.1.1 --name dev`
-(kind's nodes can't see your local images otherwise), then `kubectl apply -f k8s/`. The container part
-of the Deployment:
+(kind's nodes can't see your local images otherwise), then `kubectl apply -f k8s/`. Give images a
+version tag, as here. With `:latest` or no tag, Kubernetes defaults to `imagePullPolicy: Always`, tries
+a registry, and the pod ends in `ImagePullBackOff` even though the image is loaded. The `--name` must
+match the cluster you created, too. The container part of the Deployment:
 
 ```yaml
 # fragment: spec.template.spec of the Deployment
@@ -181,6 +220,10 @@ return srv.Shutdown(shutCtx) // finish in-flight requests, then return
 
 Checked locally: after `kill -TERM`, `/readyz` answered `503` during the drain, then the log said `stopped`.
 
+Keep `terminationGracePeriodSeconds` longer than the drain plus the shutdown timeout (here 20 s against
+5 s plus 10 s). If it's shorter, `SIGKILL` can arrive before the drain and the shutdown finish, and
+the requests still in flight are cut off.
+
 **Config and secrets.** Twelve-factor config comes from the environment: the ConfigMap's keys become
 `GREETING=sawubona` and `DRAIN=5s` through `envFrom`. Mount Secrets as files
 (`volumeMounts` → `/etc/secrets/db-password`) and read them with `os.ReadFile`. Files can be rotated
@@ -194,6 +237,10 @@ the kernel kills the pod (OOMKilled). `valueFrom.resourceFieldRef: {resource: li
 limit in bytes into the environment. Unit 18 shows both from inside the process.
 
 ## 3. Observability: OpenTelemetry and Prometheus
+
+Once a service runs somewhere you can't attach a debugger, what it reports about itself is all you
+have. This section adds the two signals you haven't met yet, metrics and traces, and the rules that keep
+them cheap and useful.
 
 Three signals answer three questions:
 
@@ -256,6 +303,10 @@ defer span.End()
 span.SetAttributes(attribute.String("hello.name", name))
 ```
 
+The batcher holds spans in memory and exports them in groups, so a program that exits without
+`tp.Shutdown` loses the last ones. That's why the `defer` is there, and why a short demo that skips it
+can print no spans at all.
+
 **Propagation** is what joins services into one trace: the client injects a W3C `traceparent` header,
 and the server extracts it. `otelhttp` does both:
 
@@ -276,6 +327,10 @@ Go 1.25's `runtime/trace.FlightRecorder` keeps the last few seconds of execution
 you can save it when something goes wrong.
 
 ## 4. CI/CD, releases and CLIs with Cobra
+
+So far every check ran on your machine. CI runs the same checks on every push, a release turns a
+version into something you can name and rebuild, and a small CLI is often the first tool a team builds
+around its services. This section covers all three.
 
 **CI** runs on every push the same checks the marker runs here, plus a linter and a vulnerability scan.
 In GitHub Actions:
@@ -365,6 +420,10 @@ $ echo $?
 
 ## 5. Extending Kubernetes: writing an operator
 
+Most of what you write for Kubernetes is configuration, but sometimes the cluster needs to do something
+it has no built-in support for. A controller is how you teach it, and writing one shows you how
+Kubernetes itself works underneath.
+
 Every built-in Kubernetes feature is a **controller**. It watches some objects and reconciles: reads
 the desired state, looks at the actual state, and makes one step towards the desired state. An
 *operator* is a controller you write, often for a Custom Resource (CRD) such as `kind: Database`.
@@ -446,6 +505,23 @@ reference* to what you create, so it is garbage-collected along with its owner.
 - Reconcilers are level-triggered, idempotent and retry by returning errors. Test them with the fake
   client, then envtest.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `ErrImagePull`, then `ImagePullBackOff` | The node can't find the image: it wasn't loaded with `kind load docker-image`, the `--name` names another cluster, or the tag is `:latest`, so Kubernetes tries a registry. | Section 2, A local cluster |
+| `CreateContainerConfigError` and "image has non-numeric user" | The image's `USER` is a name and the pod sets `runAsNonRoot`. Use `USER 65532:65532`. | Section 1, Run as a numeric non-root user |
+| `CrashLoopBackOff` | The process exits soon after it starts, often on bad config or a Secret file that isn't mounted where the code reads it. `kubectl logs <pod> --previous` shows the last run's output. | Section 2, Config and secrets |
+| `Running`, but `READY` stays `0/1` | Readiness fails: a wrong path or port in the probe, or the ready flag is never set. `kubectl describe pod` lists the probe failures under Events. | Section 2, Probes |
+| `RESTARTS` keeps climbing while the logs look fine | Liveness fails, so the kubelet restarts a healthy process: a wrong path, or a check on a dependency. | Section 2, Probes |
+| A few requests fail during `kubectl rollout restart` | The pod stops before the Service stops sending it traffic, or the grace period ends before the drain does. | Section 2, Graceful shutdown |
+| Prometheus shows the target down, or a query returns nothing | `prometheus.yml` scrapes `localhost` or the host port. Inside compose, use the service name and the container's port. | Section 1, Compose |
+| No spans printed, or each service's spans have their own trace ID | `tp.Shutdown` never ran, so buffered spans were lost; or the propagator isn't set, or a handler started from `context.Background()` instead of `r.Context()`. | Section 3, OpenTelemetry traces and Propagation |
+
+Still stuck? Reread the section the table points to, then the matching reading (the Kubernetes page on
+probes covers most pod puzzles). In the VS Code panel, `/hint` followed by the task name gives you one
+hint at a time, never the answer.
+
 ## Check yourself
 
 1. Why does the Dockerfile copy `go.mod` and `go.sum` and run `go mod download` before `COPY . .`?
@@ -457,11 +533,11 @@ reference* to what you create, so it is garbage-collected along with its owner.
 
 <details><summary>Answers</summary>
 
-1. Layer caching. The module download layer is reused until `go.mod`/`go.sum` change, so ordinary code edits rebuild quickly.
-2. Use `USER 65532:65532` (numeric) in the image, or set `runAsUser: 65532` in the pod's `securityContext`.
-3. Every pod fails liveness and is restarted, possibly all at once, which turns a short blip into an outage. Dependencies belong in readiness, if anywhere.
-4. Removing the pod from the Service's endpoints happens in parallel with `SIGTERM`. During the sleep, traffic stops arriving; then `Shutdown` finishes the requests in flight.
-5. `method` and `status_code`. Both have few values. User IDs and raw paths have unbounded values: a cardinality explosion.
-6. The next reconcile recomputes from current state and finishes the job. Steps that were already done are no-ops.
+1. Layer caching. The module download layer is reused until `go.mod`/`go.sum` change, so ordinary code edits rebuild quickly. (Section 1, Multi-stage build.)
+2. Use `USER 65532:65532` (numeric) in the image, or set `runAsUser: 65532` in the pod's `securityContext`. (Section 1, Run as a numeric non-root user.)
+3. Every pod fails liveness and is restarted, possibly all at once, which turns a short blip into an outage. Dependencies belong in readiness, if anywhere. (Section 2, Probes.)
+4. Removing the pod from the Service's endpoints happens in parallel with `SIGTERM`. During the sleep, traffic stops arriving; then `Shutdown` finishes the requests in flight. (Section 2, Graceful shutdown.)
+5. `method` and `status_code`. Both have few values. User IDs and raw paths have unbounded values: a cardinality explosion. (Section 3, Prometheus metrics.)
+6. The next reconcile recomputes from current state and finishes the job. Steps that were already done are no-ops. (Section 5, the three rules.)
 
 </details>

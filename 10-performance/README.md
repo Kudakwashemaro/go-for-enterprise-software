@@ -6,7 +6,18 @@ Benchmark numbers depend on the machine and on what else is running. Close heavy
 measure, and compare only runs from the same machine. Never commit `*.out`, `*.prof`, `*.test` or trace
 files. Delete them when a task is done (`default.pgo` in HW 4 is the one exception).
 
+The tasks here are marked on evidence, not on speed. Every claim you write in a `.md` file ("faster",
+"no allocations", "fixed") needs the command and its real output next to it. Write the tests first
+and keep them passing through every change, because a benchmark of wrong code measures nothing. Do the
+drills in order before HW 4, which uses all of them, and run `go vet` and `staticcheck` on the folder
+each time. A score under 7 comes with a short "Fix next" list: work through it, save, and the task is
+marked again.
+
 ## 1. Predict → `answers.md`
+
+Performance intuitions are wrong surprisingly often, and these six are common ones; checking each
+guess against a real run is the habit this whole unit is built on. Write `10-performance/answers.md`:
+your prediction first, then what happened.
 
 - **P1.** On linux/amd64, what do these print? `unsafe.Sizeof(struct{ a bool; b int32; c bool }{})` and `unsafe.Sizeof(struct{ a, c bool; b int32 }{})`
 - **P2.** `testing.AllocsPerRun(100, func() { _ = strconv.Itoa(42) })` and the same with `4200`. (Hint: look at how `strconv` handles small numbers.)
@@ -17,7 +28,9 @@ files. Delete them when a task is done (`default.pgo` in HW 4 is the one excepti
 
 ## 2. Break it → `_break/<name>/main.go`
 
-Paste each tool's exact message into `answers.md`.
+Each of these mistakes compiles, and each is caught by a different tool, so provoking them on purpose
+teaches you which tool to reach for when you suspect one. Paste each tool's exact message into
+`answers.md`.
 
 | Name | Make this happen |
 |------|------------------|
@@ -55,6 +68,11 @@ same fields reordered to be as small as possible, and print the same table.
 
 **Explain** (comment at the top of main.go): Where does the padding in `Event` come from, and what rule did you use to reorder the fields?
 
+**If you get stuck:** work out each field's offset on paper first, with the comments on `Loose` and
+`Tight` in section 1 of the notes as your model, then check your numbers against the program's.
+`unsafe.Offsetof` takes a field selector such as `unsafe.Offsetof(e.Count)`, not a string, and
+`unsafe.Alignof` shows a field's alignment when an offset surprises you.
+
 ### d2-cache-lines: measure the hardware
 
 Folder: `10-performance/d2-cache-lines/` (a package with only `_test.go` files is fine, or put the code in `cache.go`)
@@ -70,6 +88,11 @@ Folder: `10-performance/d2-cache-lines/` (a package with only `_test.go` files i
 - [ ] `go test -race ./10-performance/d2-cache-lines` passes.
 
 **Explain:** Neither goroutine in `together` reads the other's counter, so why do they slow each other down?
+
+**If you get stuck:** section 1 of the notes has both experiments as fragments; the work is wrapping
+them in benchmarks. Watch what each iteration really measures: arrays are values in Go (unit 2), so a
+large one passed by value is copied on every call, and the benchmark can end up timing the copy instead
+of the access pattern. Unit 8 covers starting goroutines and waiting for them.
 
 ### d3-escape: allocations you can see
 
@@ -89,6 +112,11 @@ Three ways to format a key and an integer as `"retries=1234"`:
 - [ ] A benchmark for each, with `b.ReportAllocs()`. `ESCAPE.md` has the `-benchmem` output and the `go build -gcflags=-m ./10-performance/d3-escape` lines for each function, with one sentence per function explaining why its values do or don't escape.
 
 **Explain:** `AppendPair` is the fastest, but it's the least pleasant to call. When is the `append` style worth it, and when is `Sprintf` the right choice?
+
+**If you get stuck:** for the zero-allocation test, make the buffer once, outside the function you
+pass to `testing.AllocsPerRun`, and reuse it with `buf[:0]`; a buffer made inside can end up in the
+count. For `ESCAPE.md`, read section 3, Escape analysis, then look for the `-gcflags=-m` lines that
+name your functions' parameters and the arguments you pass to `fmt.Sprintf`.
 
 ### d4-lint-sweep: five tools, one file
 
@@ -132,10 +160,16 @@ every finding in `LOG.md`, then fix them all.
 
 **Done when:**
 - [ ] `LOG.md` lists each tool's raw output before the fixes, one line per finding saying what you changed.
-- [ ] After the fixes, all five tools report nothing. Every error is handled, and a missing `in.txt` prints a message to stderr and exits 1.
+- [ ] After the fixes, `gofmt`, `go vet`, `staticcheck` and `golangci-lint` report nothing, and `govulncheck` finds no vulnerability that your code calls. Every error is handled, and a missing `in.txt` prints a message to stderr and exits 1.
 - [ ] Your `.golangci.yml` is valid (`golangci-lint config verify --config …`).
 
 **Explain:** Why didn't any tool complain about `data, _ := os.ReadFile(...)`, and what did you decide to do about it?
+
+**If you get stuck:** run the tools one at a time, in the order of the table in section 4 of the notes,
+and paste each output into `LOG.md` before you change anything, because fixing one finding changes
+what the others report. `report passes lock by value` is about how `report` receives its `stats`
+(unit 8 explains why a mutex must not be copied). If golangci-lint rejects your config, compare its
+first line with the example in section 4.
 
 ### hw4-performance: make it fast, prove it (GO7 HW 4)
 
@@ -190,6 +224,13 @@ Ties sort by name, ascending. The work goes in stages, so commit to the method, 
 - [ ] The final version is at least 5× faster than v1 in sec/op **or** allocates at least 10× less (B/op), on your machine.
 - [ ] `REPORT.md` names the hot function from the first profile and shows it gone or shrunk in the last.
 - [ ] `go version -m` on a built binary shows the `-pgo` setting, and the report says what PGO changed.
-- [ ] `gofmt`, `go vet`, `staticcheck`, `golangci-lint run` and `govulncheck` are clean, and no profile files are left except `default.pgo`.
+- [ ] `gofmt`, `go vet`, `staticcheck` and `golangci-lint run` are clean, `govulncheck` finds no vulnerability that your code calls, and no profile files are left except `default.pgo`.
 
 **Explain:** Which single change gave the biggest win, and how did the profile point you to it before you made it?
+
+**If you get stuck:** get v1 correct and tested before you think about speed, and generate the
+200,000-line input in one helper that returns both the text and the expected totals, so the test and
+the benchmark share it. Then let the profile choose each step: read `-top -cum` down to your first
+function and change only what is hot (section 3 of the notes). If `go version -m` shows no `-pgo`
+line, `default.pgo` isn't in the folder with `package main`, or the binary was built before you added
+it.

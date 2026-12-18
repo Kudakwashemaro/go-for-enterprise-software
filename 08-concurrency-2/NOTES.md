@@ -10,6 +10,35 @@
 | **Spec** | Go statements; Channel types; Send statements; plus [The Go Memory Model](https://go.dev/ref/mem), a separate document |
 | **Practice** | [README.md](README.md): 5 drills, Exercise 7, Project 2 |
 
+## Before you start
+
+This unit builds straight on unit 7: goroutines, channels, `select`, and the channel-state table in
+[unit 7's section on channels in detail](../07-concurrency-1/NOTES.md#5-channels-in-detail-and-concurrency-patterns).
+If you can't yet fill in that table from memory, go back to it first, because everything here assumes
+it. `errgroup` in section 4 builds on [unit 7's section on context](../07-concurrency-1/NOTES.md#4-context).
+You'll also use pointer receivers from unit 4 (a mutex lives in a struct that must never be copied) and
+`testing/synctest` from unit 6 for anything that waits on time.
+
+The hardest part is the memory model in section 2. It answers a question that sounds odd at first: when
+one goroutine writes a variable, when is another goroutine guaranteed to see the write? The answer,
+"only when something orders them", is what separates code that works on your laptop from code that
+works under load. It's abstract, so read it slowly, then come back to it after section 3, where each
+gotcha is one of its rules being broken.
+
+Races and leaks don't appear on demand, which can make this unit frustrating. Two habits keep it calm.
+Run every test with `-race` and enough goroutines (50 or more) that a race actually happens; when the
+detector reports one, look for the two lines in your own files, because those are the two accesses that
+conflict. And when something hangs, don't guess: the goroutine list in the fatal error or in the
+test-timeout panic says what each goroutine is blocked on.
+
+A good way through:
+
+1. Watch the ★ videos: Matt Holiday's three classes first, then Bryan Mills's talk.
+2. Read the notes with `playground/` open. Run each program under `-race`, then break it the way the
+   gotcha table in section 3 describes and run it again.
+3. Answer Check yourself without looking, then start the [practice](README.md). Do the drills before
+   Exercise 7 and Project 2: each drill practises one tool the project combines.
+
 ## Watch
 
 | | Video | Who | Length |
@@ -39,7 +68,9 @@
 ## 1. Concurrent file processing: worker pools, WaitGroup, rate limits
 
 Unit 7 gave you goroutines, channels, `select` and `context`. This unit is about using them on real
-work, with many things running at once and a limit on how many.
+work, with many things running at once and a limit on how many. The limit matters: a program that starts
+one goroutine per file can try to open thousands of files at once and run out of file handles or
+memory, while a bounded one does the same work at a steady pace.
 
 **The worker pool.** The pool has a fixed number of goroutines that take jobs from one channel and send
 results on another. Matt Holiday's example finds duplicate files by hashing them in parallel. Here is
@@ -104,7 +135,8 @@ Four rules make this shape correct. Learn them as a set:
    `go vet` reports `WaitGroup.Add called from inside new goroutine`.
 3. **Results arrive in any order.** Make the output deterministic yourself, by sorting or keying.
    Exercise 7 sorts by job.
-4. **A `WaitGroup` must not be copied.** Pass `*sync.WaitGroup`, or let closures capture it.
+4. **A `WaitGroup` must not be copied.** A copy has its own counter, so `Done` on the copy never reaches
+   the one being waited on. Pass `*sync.WaitGroup`, or let closures capture it.
 
 **When not to use a pool.** A pool is right when the work is CPU-bound and you want exactly N busy
 cores, or when each worker holds something expensive (a connection, a buffer). For I/O-bound work,
@@ -168,10 +200,11 @@ arrives every 100 ms. `lim.Wait(ctx)` returns an error if the context ends first
 waits; it says yes or no, which is what an HTTP server's per-client limiter wants (unit 13). Always
 `Stop` a ticker you're finished with.
 
-**Testing time-based code.** Never test a rate limiter with real sleeps. `testing/synctest` (Go 1.25)
-runs a test in a "bubble" with a fake clock that jumps forward whenever every goroutine in the bubble
-is blocked. A test of "three ticks one second apart" finishes in microseconds, and the times are
-exact. Unit 6 covers it, and drill d1 uses it:
+**Testing time-based code.** Never test a rate limiter with real sleeps. They make the suite slow, and
+on a busy machine the timings drift, so the test fails at random and people learn to ignore it.
+`testing/synctest` (Go 1.25) runs a test in a "bubble" with a fake clock that jumps forward whenever
+every goroutine in the bubble is blocked. A test of "three ticks one second apart" finishes in
+microseconds, and the times are exact. Unit 6 covers it, and drill d1 uses it:
 
 ```go
 // fragment: inside a _test.go file
@@ -197,8 +230,12 @@ Its zero value is unlocked and ready. The habits that keep you safe:
 - Use pointer receivers and never copy the struct. `go vet` reports
   `passes lock by value: … contains sync.Mutex`.
 - A Go mutex is **not reentrant**. Locking it again in the same goroutine blocks forever, so split the
-  work into a `fooLocked` helper that expects the caller to hold the lock.
-- Don't hold a lock across slow work (I/O, channel sends, calls into unknown code).
+  work into a `fooLocked` helper that expects the caller to hold the lock. Go leaves reentrant locks
+  out on purpose: code that takes a lock expects the data it guards to be consistent, and a reentrant
+  lock would let a function re-lock in the middle of an update, while the data is half-changed.
+- Don't hold a lock across slow work (I/O, channel sends, calls into unknown code). Every goroutine
+  that needs the lock waits for the slowest thing you do while holding it, and a channel send under a
+  lock can deadlock if the receiver needs the same lock.
 
 **`sync.RWMutex`** allows many readers (`RLock`) or one writer (`Lock`). It pays off only when reads
 far outnumber writes and the critical section isn't tiny. Otherwise a plain `Mutex` is as fast and
@@ -206,7 +243,8 @@ simpler.
 
 **`sync/atomic`** types (`atomic.Int64`, `atomic.Bool`, `atomic.Pointer[T]`) do a single
 read-modify-write as one indivisible step, with no lock. Use them for a lone counter or
-flag, not for invariants that span two fields.
+flag, not for invariants that span two fields: two atomic updates made one after the other can be seen
+half-done, with the first applied and the second not yet.
 
 ```go
 // fragment: a read-mostly cache (the full program, 100 goroutines under -race,
@@ -274,6 +312,10 @@ creates an order:
 | `f` in `once.Do(f)` | any `once.Do` returns |
 | an atomic write | an atomic read that observes it |
 
+If the table feels abstract, keep one working rule from it: when two goroutines use the same variable
+and either one writes, something from this table must order the two accesses, such as a send and its
+receive, or an unlock and the next lock. If nothing does, you have a data race.
+
 A **data race** is two goroutines accessing the same variable, at least one of them writing, with no
 happens-before order between them. Go guarantees nothing about a racy program. The reader may see the
 old value or the new one. For values bigger than a machine word (strings, slices, interfaces) it may
@@ -319,6 +361,11 @@ the loop, so the loop never ends. Spinning is shown here only to make the orderi
 wait on a channel or a `WaitGroup`.
 
 ## 3. Concurrency gotchas and the race detector
+
+Concurrency bugs rarely fail on the first run. They fail on the thousandth, on a machine with more
+cores, or in production under load. This section gives you the tool that catches races while the
+program runs, and the short list of mistakes behind most of them, so you can recognise each one from its
+symptom.
 
 **The race detector.** `go test -race` and `go run -race` instrument every memory access and report
 any pair that nothing orders. The race below, on a map, is real output with the runtime
@@ -425,15 +472,20 @@ goroutine 19 [sync.Mutex.Lock]:
 ```
 
 The bracket after each goroutine says what it is blocked on. In a server, other goroutines (the
-listener, timers) are still alive, so you get no fatal error, just requests that never finish. That is
+listener, timers) are still alive, so you get no fatal error, only requests that never finish. That is
 why the cure is a rule you follow, not a check you hope for. Exercise 8's `Transfer` locks the account
 with the lower ID first.
 
 **Leaks**. The garbage collector never frees a blocked goroutine, or anything it refers
-to. For every goroutine you start, know how it ends. In tests, compare `runtime.NumGoroutine()`
-before and after: a number that only grows is a leak.
+to. A leak doesn't crash anything at first: memory and the goroutine count creep up over hours, so the
+place to catch it is a test. For every goroutine you start, know how it ends. In tests, compare
+`runtime.NumGoroutine()` before and after: a number that only grows is a leak.
 
 ## 4. Advanced patterns: errgroup, semaphores, the scheduler
+
+By now you've written the same plumbing several times: a `WaitGroup`, somewhere to keep errors, a
+context to cancel the rest, a channel to cap how many run. The tools here package that plumbing, so the
+code you write is mostly the work itself, and the talks at the end explain when to reach for which shape.
 
 **`errgroup`** (`golang.org/x/sync/errgroup`) is a `WaitGroup` that also collects errors and cancels.
 It's the default for "do these N things in parallel and fail fast":
@@ -523,12 +575,16 @@ defer w.Release(3)
   closing a quit channel, or with `ctx.Done()`.
 - *Mills: rethinking the classics.*
   - Start goroutines when you have work, not up front.
-  - Make APIs synchronous and let the *caller* add concurrency.
+  - Make APIs synchronous and let the *caller* add concurrency. A synchronous function is simpler to
+    test and to call, and only the caller knows how much concurrency it wants.
   - Use a channel as a resource (a semaphore, or a 1-buffered channel holding a value) instead of
     condition variables.
-  - Treat idle worker pools with suspicion.
+  - Treat idle worker pools with suspicion. They hold goroutines while doing nothing, and someone has to
+    remember to shut them down.
 
-**The scheduler**, which the Joshi talk explains:
+**The scheduler**, which the Joshi talk explains. You don't need its internals to write correct code,
+but they explain two things you'll notice: why a thousand goroutines are cheap, and why more goroutines
+than cores don't speed up CPU-bound work.
 - Go multiplexes goroutines (**G**) onto OS threads (**M**). To run Go code, a thread must hold a
   **P**, a logical processor. There are `GOMAXPROCS` Ps, and the default is the number of CPUs. Since
   Go 1.25 the default also respects a container's CPU limit.
@@ -555,6 +611,23 @@ parked goroutines, a few KB of stack each, and still four threads running Go cod
 - `errgroup.WithContext` + `SetLimit` is the default for "N tasks in parallel, fail fast", provided the tasks watch `ctx`.
 - More goroutines than cores won't speed up CPU-bound work. Measure (unit 10).
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `fatal error: concurrent map writes` | Two goroutines wrote one map with no lock. It's a fatal error, not a panic, so `recover` can't catch it. Guard the map with a mutex, or let one goroutine own it. | Section 2, `sync.Mutex`; section 3, the gotcha table |
+| `WARNING: DATA RACE`, or a test fails with `race detected during execution of test` | Two goroutines used one variable, one of them writing, with nothing ordering them. In the report, the two lines in your own files are the accesses to synchronise. | Section 2, the memory model; section 3, The race detector |
+| `fatal error: all goroutines are asleep - deadlock!` with `[sync.Mutex.Lock]` | A goroutine waits for a lock that will never be released: locked twice in one goroutine, or two locks taken in opposite orders. | Section 2, `sync.Mutex`; section 3, the lock-order deadlock |
+| A test hangs, then `panic: test timed out after 30s` | A deadlock the runtime can't report, because something else is still alive (a timer, a server). The goroutine list under the panic shows what each one is blocked on. | Section 3, the lock-order deadlock |
+| `panic: sync: negative WaitGroup counter` | `Done` ran more times than `Add`. `wg.Go` pairs them for you. | Section 1, rule 2; section 3, the gotcha table |
+| `go vet`: `passes lock by value: … contains sync.Mutex` | A value receiver or parameter copies the struct, lock included, so each copy locks its own mutex and nothing is protected. Use pointer receivers. | Section 2, `sync.Mutex` |
+| `no required module provides package golang.org/x/sync/errgroup` | The module isn't in `go.mod` yet. Run `go get golang.org/x/sync golang.org/x/time` once from the workbook root. | The note under Read |
+| After one task fails, `g.Wait()` still takes as long as the slowest task | The tasks don't watch the context, so the cancel reaches nothing. Pass the `ctx` from `errgroup.WithContext` into every blocking call. | Section 4, `errgroup` |
+
+Still stuck? Reread the section the table points to, then the matching reading above: the race detector
+manual shows how to read a report. In the VS Code panel, `/hint` followed by the task name gives you
+one hint at a time, never the answer.
+
 ## Check yourself
 
 1. In a worker pool, who closes `jobs`, who closes `results`, and why can't a worker close `results`?
@@ -566,11 +639,11 @@ parked goroutines, a few KB of stack each, and still four threads running Go cod
 
 <details><summary>Answers</summary>
 
-1. The feeder closes `jobs`, because it is the only sender. A goroutine closes `results` after `wg.Wait()`. A worker can't know whether other workers are still sending, and a send on a closed channel panics.
-2. Each call copies the struct, lock included, so each call locks its own copy and nothing is protected. `go vet` reports "passes lock by value". Use pointer receivers.
-3. No. With a plain bool this is a data race, and the loop may never even see `done` change. Make `done` an `atomic.Bool` (or use a channel or a mutex): the atomic store happens before the load that observes it.
-4. Sometimes each transfer holds one lock and waits for the other: a deadlock. Lock in a global order, for example the account with the lower ID first.
-5. The context is cancelled when any task returns an error, so the others can stop early. Each task must pass it to blocking calls or select on `ctx.Done()`.
-6. About the same, or slightly slower. Only 4 cores can run at once, and the extra Ps add scheduling overhead.
+1. The feeder closes `jobs`, because it is the only sender. A goroutine closes `results` after `wg.Wait()`. A worker can't know whether other workers are still sending, and a send on a closed channel panics. (Section 1, the four rules.)
+2. Each call copies the struct, lock included, so each call locks its own copy and nothing is protected. `go vet` reports "passes lock by value". Use pointer receivers. (Section 2, `sync.Mutex`.)
+3. No. With a plain bool this is a data race, and the loop may never even see `done` change. Make `done` an `atomic.Bool` (or use a channel or a mutex): the atomic store happens before the load that observes it. (Section 2, The memory model.)
+4. Sometimes each transfer holds one lock and waits for the other: a deadlock. Lock in a global order, for example the account with the lower ID first. (Section 3, the lock-order deadlock.)
+5. The context is cancelled when any task returns an error, so the others can stop early. Each task must pass it to blocking calls or select on `ctx.Done()`. (Section 4, `errgroup`.)
+6. About the same, or slightly slower. Only 4 cores can run at once, and the extra Ps add scheduling overhead. (Section 4, The scheduler, and section 1, When not to use a pool.)
 
 </details>

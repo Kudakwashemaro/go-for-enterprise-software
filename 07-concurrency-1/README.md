@@ -5,7 +5,19 @@
 Run the notes' programs with the race detector as you try them (`go run -race ./playground/<name>`). **Every test in this
 unit runs with `-race`**: `go test -race ./07-concurrency-1/...`. Tests are required for every task.
 
+In this unit a passing run proves little. Code with a race or a leak can print the right answer many
+times in a row, so a green test counts only when it ran with `-race`, with enough goroutines to make the
+bug happen. Before you save a task for marking, run its tests a few times (`-count=5`), and add
+`-timeout 30s` so a deadlocked test fails in seconds with a goroutine list instead of hanging. Work
+through the page in order: Predict and Break it show you every channel failure on purpose, which makes
+them quick to recognise in your own code. A score under 7 comes with a short "Fix next" list: fix those
+points, save, and the task is marked again.
+
 ## 1. Predict → `answers.md`
+
+Each item turns on one rule from the notes (a closed channel, a nil channel, a full buffer, a cancelled
+parent), and guessing first shows you which rules you only half know. Write
+`07-concurrency-1/answers.md`: your prediction first, then what happened.
 
 - **P1.** `ch := make(chan int); close(ch); v, ok := <-ch; fmt.Println(v, ok)`
 - **P2.**
@@ -35,6 +47,10 @@ unit runs with `-race`**: `go test -race ./07-concurrency-1/...`. Tests are requ
 - **P9.** Limit a receive from `results` to 2 seconds using a context instead of `time.After`. *Hint:* `context.WithTimeout` and its `Done` channel.
 
 ## 2. Break it → `_break/<name>/main.go`
+
+You'll meet each of these by accident in the Build tasks; causing them on purpose first, when you know
+the cause, means you'll recognise them in seconds then. Paste each exact message into `answers.md` under
+"Break it".
 
 | Name | Make this happen |
 |------|------------------|
@@ -78,6 +94,11 @@ Your totals depend on your URL list. The point is that "took" is far below the s
 
 **Explain** (comment at the top of main.go): Why is it safe for several goroutines to write `results[i]` without a mutex?
 
+**If you get stuck:** the semaphore pattern is in section 5 of the notes, and writing into slots of a
+slice made in advance is in section 2 (Waiting). Take a semaphore slot before the fetch starts and give
+it back with `defer`, so an early return can't keep it. The counter that tracks how many fetches are
+running is itself shared by every goroutine, so a plain `int` there is a race of its own.
+
 ### d2-pipeline: cancellable stages
 
 Folder: `07-concurrency-1/d2-pipeline/`
@@ -100,6 +121,12 @@ goroutines: before 1, after 1
 
 **Explain:** What would leak if a stage sent on `out` without a `select` on `ctx.Done()`?
 
+**If you get stuck:** section 5 of the notes (Pipeline) shows `square` in full, and every other stage
+has the same shape: make `out`, start a goroutine that does `defer close(out)`, and put each send in a
+`select`. `gen` is a generator with no input and no end, so only the context can stop it. In the leak
+test, the stages exit a moment after `cancel()` returns, not at that instant, which is why "Done when"
+asks you to poll the count instead of reading it once.
+
 ### d3-first-response: the fastest of several replicas
 
 Folder: `07-concurrency-1/d3-first-response/`
@@ -121,6 +148,12 @@ joined (`errors.Join`). If the timeout passes first, return an error for which
 
 **Explain:** Why does the results channel need a buffer of `len(replicas)`?
 
+**If you get stuck:** section 5 of the notes (First response wins) gives the shape, and section 4 shows
+`context.WithTimeout`. Derive one context for all the replicas, so a single `cancel` reaches every loser,
+and count the results as they arrive so you know when every replica has failed. In the test that counts
+cancelled losers, remember they may still be running when `firstResponse` returns: wait for them before
+you check the count.
+
 ### d4-watchdog: a for-select loop tested in fake time
 
 Folder: `07-concurrency-1/d4-watchdog/` (package `watchdog`)
@@ -137,6 +170,11 @@ when `beats` is closed or `ctx` ends.
 - [ ] `go test -race` is clean, and every test reports `(0.00s)`.
 
 **Explain:** Why does sending an alert need its own `select` with `ctx.Done()`, inside the outer `select`?
+
+**If you get stuck:** the for-select loop is at the end of section 3 of the notes, and `synctest` is in
+unit 6, section 3. A `time.Timer` fires once and then stays quiet until you `Reset` it, which is the
+behaviour "one alert per silence" needs. Create the channels, contexts and timers a test uses inside the
+`synctest.Test` function, because one made outside the bubble doesn't follow its fake clock.
 
 ### lab6-search: Goroutines, Channels and Context (GO7 Lab 6)
 
@@ -176,6 +214,12 @@ Structure (the logic lives in a package-level `func search(ctx, root, pattern st
 - [ ] `go test -race ./07-concurrency-1/lab6-search` is clean, and `gofmt`, `go vet` and `staticcheck` are quiet.
 
 **Explain:** Draw the pipeline: each goroutine, each channel, who closes it, and what makes each goroutine return when `-max` is reached.
+
+**If you get stuck:** this is the worker pool from section 5 of the notes (Fan-out / fan-in) with a
+generator, the walker, in front. Build it in the order of the structure list and test each piece before
+adding the next. Two traps: `filepath.WalkDir` knows nothing about contexts, so it keeps walking unless
+your callback checks `ctx.Err()` and returns an error; and a `bufio.Scanner` stops at a line over 64 KB
+with `bufio.Scanner: token too long`, which you only see if you check `scanner.Err()` after the loop.
 
 ## 4. Checkpoint
 

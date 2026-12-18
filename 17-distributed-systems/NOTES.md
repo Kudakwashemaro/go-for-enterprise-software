@@ -12,6 +12,39 @@
 This unit follows MIT's 6.5840 (formerly 6.824) Distributed Systems. Its lectures are the videos, and
 its papers are the readings. Read each paper *before* its lecture: the lectures assume you have.
 
+## Before you start
+
+This unit leans on most of what you've built so far. Goroutines, channels and `select` come from unit
+7. Mutexes and the race detector come from [unit 8's section on synchronization](../08-concurrency-2/NOTES.md#2-conventional-synchronization-and-the-memory-model)
+and [its section on the race detector](../08-concurrency-2/NOTES.md#3-concurrency-gotchas-and-the-race-detector).
+Unit 11's TCP servers sit underneath `net/rpc`, and unit 15's idempotency keys return here as
+at-most-once RPC. If any of those feel shaky, reread them first: Raft is where a half-understood mutex
+becomes a bug you can't find.
+
+The hard part isn't the amount to learn. Raft's rules fit on one page, Figure 2 of the paper. The hard
+part is that the bugs are rare and depend on timing: a test passes ten times and fails on the
+eleventh, and the log of what went wrong runs to thousands of lines. It's worth the effort because
+the same problems (lost replies, duplicate requests, two servers that both think they're in charge)
+turn up in every system that runs on more than one machine. After Raft you'll recognise them.
+
+Research papers are written for other researchers, so read them in passes rather than front to back:
+
+1. Read the abstract, the introduction and the conclusion, then look at the figures. That tells you
+   what problem the paper solves and what the design looks like.
+2. Read the body once for the idea. Skip proofs, evaluation numbers and references to hardware or
+   systems you don't know.
+3. Open the lecture's FAQ and notes from the 6.5840 schedule. They answer the questions most readers
+   have after a first pass.
+4. Watch the lecture, then reread only the parts you'll implement. For Raft that's Figure 2 and
+   section 5, read slowly with the notes beside you.
+
+You don't need every detail of GFS, VMware FT or Spanner. For each one, be able to say what problem it
+solves, what it gives up, and which failure it can't handle. That is what Check yourself asks.
+
+A good way through: the ★ lectures in order, each with its paper read first; then these notes; then
+Check yourself; then the [practice](README.md). Start d1 early, because its retry-and-dedup logic is
+the warm-up for Raft's RPC handling.
+
 ## Watch
 
 | | Video | Who | Length |
@@ -44,6 +77,10 @@ its papers are the readings. Read each paper *before* its lecture: the lectures 
 - Production Go Raft libraries to read, not to use in Project 5: [etcd-io/raft](https://github.com/etcd-io/raft) (etcd, CockroachDB) and [hashicorp/raft](https://github.com/hashicorp/raft) (Consul, Nomad).
 
 ## 1. Distributed systems and MapReduce
+
+Every design in this unit answers the problems listed below, so it helps to know them by name.
+MapReduce then shows the simplest answer: make the work repeatable, and a failure becomes a matter of
+running it again.
 
 You distribute a system for one of four reasons: more capacity (parallelism), fault tolerance,
 physical spread (users on several continents), or security and isolation. You pay for it with the
@@ -110,6 +147,10 @@ the 3
 
 ## 2. RPC and threads in Go
 
+Every server in this unit talks to the others through RPC, and an RPC can fail in ways a local call
+never does. This section covers the two things people get wrong first: what a timeout tells you, and
+how to hold a lock in a server that is also talking to other servers.
+
 The 6.5840 labs are written in Go for the reasons this course has taught: goroutines and channels for
 concurrency, a garbage collector (so no "who frees this?" across threads), and good RPC and race
 tooling.
@@ -139,6 +180,11 @@ func (kv *KV) Get(key string, reply *GetReply) error {
 
 The full program prints `lang = Go` after a `Put` and `Get`. Calling a method that doesn't exist
 returns `rpc: can't find method KV.Delete`.
+
+`net/rpc` encodes arguments and replies with `encoding/gob`, which sends exported fields only. A struct
+with no exported fields fails with `gob: type main.reply has no exported fields`. The quieter trap is a
+struct with some lowercase fields: they arrive as zero values, with no error. Capitalise every field of
+every RPC argument and reply type.
 
 **What failure does to RPC.** A call that times out has three possible outcomes: the request was
 lost, the server crashed before running it, or it *ran*, and then the reply was lost. The client can't
@@ -170,16 +216,23 @@ func callTimeout(c *rpc.Client, method string, args, reply any, timeout time.Dur
 Against a method that sleeps: a 10 ms call returned `<nil> done after 10ms`, and a 300 ms call with a
 100 ms timeout returned `rpc timeout`.
 
-**Threads, Go style, for this unit.**
+**Threads, Go style, for this unit.** These rules look strict, but each one prevents a bug that is
+hard to find once it's in.
 
 - One `sync.Mutex` per server protects all of its shared state. Hold it while you read or write that
-  state, and *never while you wait*: never during an RPC, a channel send, or a `time.Sleep`.
+  state, and *never while you wait*: never during an RPC, a channel send, or a `time.Sleep`. A lock
+  held across a call to a dead peer stalls the whole server until the timeout, and two peers that each
+  hold their own lock while calling the other wait forever.
 - Send RPCs to peers from separate goroutines, one per peer, so one dead peer doesn't stall the rest.
 - Background work runs in long-lived goroutines (an election ticker, a heartbeat loop, an applier).
   Each checks a `killed()` flag so tests can shut it down.
 - Run every test with `-race`. A data race in Raft is a correctness bug that shows up once in 200 runs.
 
 ## 3. GFS and primary-backup replication
+
+GFS and VMware FT are two real systems that made opposite trade-offs. GFS gave up consistency for
+throughput; VMware FT kept a backup in exact step but needed an outside tie-breaker to do it. Seeing
+what each one gave up explains why Raft is built the way it is.
 
 **GFS** (Google File System, 2003) stored the inputs and outputs of MapReduce.
 
@@ -214,10 +267,16 @@ cluster always overlap in at least one server.
 
 ## 4. Raft
 
+Raft is the centre of this unit and of Project 5. It solves the problem section 3 left open: how a
+group of servers agrees on one order of operations with no single machine in charge of deciding, so
+the group keeps working while a minority is down.
+
 Raft keeps a **replicated log** consistent on 2f+1 servers while up to f of them are down or cut off.
 Every server applies the same commands in the same order to its own state machine (a key/value
 store, say), so they all end in the same state. Figure 2 of the paper is the complete rulebook.
-Implement it literally.
+Implement it literally. Each rule in it is there because some failure breaks the algorithm without
+it, and the Students' Guide in the reading list shows what happens when people treat the rules as
+suggestions.
 
 **Roles and terms.** Every server is a follower, a candidate or the leader. Time is divided into
 numbered **terms**, with at most one leader per term. Every RPC carries the sender's term.
@@ -234,6 +293,9 @@ numbered **terms**, with at most one leader per term. Every RPC carries the send
 - Timeouts are **randomized** (the paper uses 150–300 ms; with Go's timers and a test network, use
   something like 300–600 ms with heartbeats every 100 ms). That way one candidate usually wins before
   another times out.
+- Reset the election timer only when you grant a vote, start an election, or get an `AppendEntries`
+  from the current leader. Resetting it on every RPC you receive is a common reason elections never
+  settle.
 
 A peer grants its vote only if it hasn't voted for someone else this term *and* the candidate's log
 is at least as up to date as its own (§5.4.1). This rule is what keeps committed entries from being
@@ -322,7 +384,15 @@ entries it is missing.
   `sync.Cond` or a signal channel wakes it.
 - Every reply is checked against the *current* term: replies from an older term are discarded.
 
+Most Raft bugs are one of these rules broken under a rare timing. When a test fails, read the log of
+that run and find the rule it breaks. A `time.Sleep` that makes the failure go away only makes it
+rarer.
+
 ## 5. Linearizability, ZooKeeper, transactions and Spanner
+
+So far the question has been how to keep replicas in step. This section asks what a client can rely
+on when it reads and writes, and what it costs to keep that promise when one change spans several
+servers.
 
 **Linearizability** is the strongest single-object consistency model. Every operation appears to take
 effect at one instant between its call and its return, and every client sees those instants in one
@@ -414,6 +484,23 @@ everything else (KV stores, locks, transactions) on top of it.
 - 2PC is atomic but blocks on coordinator failure. Replicate the coordinator with Raft.
 - Spanner uses TrueTime plus commit wait for externally consistent transactions and lock-free snapshot reads.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| A test passes, then fails once in 20 runs of `-count=20` | A real bug that depends on timing: a race, state changed between unlocking and relocking, or a reply from an old term acted on. Save the log of a failing run and read it. | Section 2, Threads Go style; section 4, Go shape |
+| `WARNING: DATA RACE` | Shared state touched without the mutex, often a ticker or per-peer goroutine reading `rf.state` or `rf.currentTerm`. The report's two stacks name both lines. | Section 2, Threads Go style |
+| Tests hang until `panic: test timed out after 10m0s`, or `fatal error: all goroutines are asleep - deadlock!` | A lock held while waiting: across a `Call`, a send on `applyCh` or a `time.Sleep`. | Section 2, Threads Go style |
+| The term keeps climbing and no leader lasts | Split votes: timeouts not randomized, the election timer reset on every RPC, or heartbeats slower than the election timeout. | Section 4, Leader election |
+| Two leaders in one term, or a server votes twice after a restart | `votedFor` not checked, not cleared on a newer term, or not persisted before the reply. | Section 4, Leader election and Persistence |
+| Logs diverge after a partition heals, or a committed entry disappears | A late or duplicate `AppendEntries` truncated the log, or a leader committed an older-term entry by counting replicas. | Section 4, Log replication and Commitment subtlety |
+| `gob: type main.reply has no exported fields`, or a reply field that is always zero | gob sends exported fields only. Capitalise every field of RPC arguments and replies. | Section 2, RPC |
+| `bind: address already in use` when the coordinator starts | A socket file from an earlier run is still in `/tmp`. Remove it before you listen. | Project 5, Stage 2 in the practice page |
+
+Still stuck? Reread the section the table points to, then the Students' Guide to Raft in the reading
+list, which walks through most of these bugs with their symptoms. In the VS Code panel, `/hint`
+followed by the task name gives you one hint at a time, never the answer.
+
 ## Check yourself
 
 1. Why must MapReduce's map and reduce functions be deterministic for re-execution to be correct?
@@ -425,11 +512,11 @@ everything else (KV stores, locks, transactions) on top of it.
 
 <details><summary>Answers</summary>
 
-1. A re-executed or backup task must produce the same output as the first attempt. Otherwise reducers that read output from two different runs would combine inconsistent data.
-2. Retry with the same `(clientID, seq)`. The server keeps the last seq and reply for each client and returns the saved reply to a duplicate instead of appending twice.
-3. Two. Any two majorities (3 of 5) share at least one server, so a new leader always overlaps the servers holding every committed entry. Two "halves" could each elect a leader.
-4. The RPC may be an old one that arrived late. Truncating would delete newer entries, possibly committed ones, that came after it.
-5. An entry from an old term stored on a majority can still be overwritten by a leader elected with a log whose last term is newer. It is only safe once an entry from the current term, which follows it, is committed.
-6. Timestamp order matches real-time order across the whole database (external consistency). Without it, a transaction that started after another committed could get a smaller timestamp, so a snapshot read could miss it.
+1. A re-executed or backup task must produce the same output as the first attempt. Otherwise reducers that read output from two different runs would combine inconsistent data. (Section 1, How the real one runs.)
+2. Retry with the same `(clientID, seq)`. The server keeps the last seq and reply for each client and returns the saved reply to a duplicate instead of appending twice. (Section 2, What failure does to RPC.)
+3. Two. Any two majorities (3 of 5) share at least one server, so a new leader always overlaps the servers holding every committed entry. Two "halves" could each elect a leader. (Section 4, Raft, and the end of section 3.)
+4. The RPC may be an old one that arrived late. Truncating would delete newer entries, possibly committed ones, that came after it. (Section 4, Log replication.)
+5. An entry from an old term stored on a majority can still be overwritten by a leader elected with a log whose last term is newer. It is only safe once an entry from the current term, which follows it, is committed. (Section 4, Commitment subtlety.)
+6. Timestamp order matches real-time order across the whole database (external consistency). Without it, a transaction that started after another committed could get a smaller timestamp, so a snapshot read could miss it. (Section 5, Spanner.)
 
 </details>

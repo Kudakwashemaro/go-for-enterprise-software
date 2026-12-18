@@ -11,6 +11,31 @@
 | **Spec** | Function declarations; Function types; Function literals; Calls; Passing arguments to `...` parameters; Return statements; Defer statements; Handling panics; Run-time panics |
 | **Practice** | [README.md](README.md): 4 drills, Lab 3, Exercise 4, Project 1 (Hog) |
 
+## Before you start
+
+You've been calling functions since unit 0. This unit is about writing them well, and it leans on unit 2
+throughout. What a call copies is the "what does a copy share" question from
+[unit 2's section on value and reference semantics](../02-composite-data/NOTES.md#4-value-vs-reference-semantics-pointers-and-nil),
+and the trap in Lab 3 is the shared backing array from
+[unit 2's section on slices in detail](../02-composite-data/NOTES.md#2-slices-in-detail). From now on every
+drill needs a test, so keep the table-driven shape from
+[unit 0's section on a first real program](../00-workflow/NOTES.md#3-a-first-real-program) close by.
+
+The hard part is timing. A deferred call runs later but reads its arguments now, and a closure reads its
+variables later, when it's called. Most wrong predictions in this unit come from mixing up those two
+moments. It's worth the effort: function values and closures are how Go code is wired together and tested.
+The function adapters of unit 4, the test fakes of unit 6 and the HTTP middleware of unit 11 all grow out
+of section 2.
+
+A good way through:
+
+1. Watch the ★ videos.
+2. Read the notes with `playground/` open. Run the `defer` and closure programs, then change one line and
+   predict the new output before you run it again.
+3. Answer Check yourself without looking.
+4. Then the [practice](README.md): Predict and Break it first, the drills in order, Lab 3 and Exercise 4,
+   and Hog last, one stage at a time.
+
 ## Watch
 
 | | Video | Who | Length |
@@ -32,18 +57,31 @@
 
 ## 1. Functions, parameters and defer
 
+Most of the Go you write lives in functions, so these rules come up every day. This section answers two
+questions in particular: what exactly does a call copy, and how do you make sure cleanup runs however a
+function ends?
+
 **Declarations**. The form is `func name(params) results { body }`. Types come after names,
 `a, b int` shares a type, and several results go in parentheses. The caller takes them with `q, r :=` and
-drops one with `_`. There is no overloading and there are no default parameter values. A function with
-results must end in a *terminating statement*. An `if … else if` without a final `else` doesn't count, so
-the compiler reports `missing return` even when you can see every case returns.
+drops one with `_`. There is no overloading and there are no default parameter values. The Go FAQ explains
+that overloading, though occasionally useful, could be confusing and fragile in practice, so Go gives
+different functions different names (`strconv.ParseInt`, `strconv.ParseFloat`). Section 2 shows what Go
+uses where other languages reach for defaults.
+
+A function with results must end in a *terminating statement*. The compiler checks the shape of the code,
+not the logic of your conditions. An `if … else if` without a final `else` doesn't count, so the compiler
+reports `missing return` even when you can see every case returns. Make the last branch a plain `else`, or
+end the function with a `return`.
 
 **Named results** are local variables that start at zero, and a bare `return` returns them. Name
-results to document them (`lo, hi int`), but return explicitly in anything longer than a few lines. Named results are *required* when a deferred function must change a result (below).
+results to document them (`lo, hi int`), but return explicitly in anything longer than a few lines: a bare
+`return` twenty lines down sends the reader back to the signature to learn what comes out. Named results
+are *required* when a deferred function must change a result (below).
 
 **Variadic parameters**. The last parameter may be `...T`, which is a `[]T` inside the function.
 `f()` passes nil. `f(xs...)` passes your slice itself, with the same backing array, so the function can
-change your elements.
+change your elements. Forgetting the `...` is the usual slip, and the compiler says so:
+`cannot use xs (variable of type []int) as int value in argument to sum`.
 
 ```go
 // Multiple results, named results, and variadic parameters.
@@ -87,7 +125,9 @@ port 8080 true
 **Arguments are passed by value**. Each parameter is a new variable holding a copy. An `int` or
 array is copied whole. A slice copies its header, so element writes show in the caller but an `append`
 changes only the callee's header. A map shares its entries. To change a caller's variable of any type, pass a
-pointer. That is why a function that grows a slice must return it, as `append` does.
+pointer. That is why a function that grows a slice must return it, as `append` does. This is unit 2's "what
+does a copy share" question again, now asked at every call. When a caller's slice doesn't change the way you
+expected, draw the header and the array on paper.
 
 ```go
 // fragment
@@ -103,7 +143,8 @@ fmt.Println(s, len(s)) // [99 2 3] 3
 **defer**. `defer` schedules a call for when the surrounding function returns: by `return`, by
 falling off the end, or by panicking. Deferred calls run last-in, first-out. The function and its arguments
 are evaluated *at the `defer` statement*; only the call waits. A deferred closure reads variables when it
-finally runs.
+finally runs. Those are two different moments, and confusing them is behind most surprises with `defer`.
+The program below shows both side by side.
 
 ```go
 // defer: last in, first out; arguments now, the call later.
@@ -138,6 +179,7 @@ Three uses:
 
 - **Cleanup on every path.** Check the error first, then defer the release:
   `f, err := os.Open(p); if err != nil { return err }; defer f.Close()`. Every later return closes `f`.
+  With the release written next to the acquire, an early `return` added months later can't leak the file.
 - **Changing named results.** `return x` first assigns the results, then deferred calls run, then the
   function returns. A deferred closure can therefore add context to *any* error the function returns, in one
   place:
@@ -176,19 +218,25 @@ readConfig "/no/such.toml": open /no/such.toml: no such file or directory
 ```
 
 - **Not in a loop.** A `defer` belongs to the function, not the loop body. A thousand files opened in a loop
-  stay open until the function returns. Move the body into its own function, a named one or
+  stay open until the function returns, and with enough files the program fails with
+  `open …: too many open files`. Move the body into its own function, a named one or
   `func() { … }()`, so each iteration's defers run at the end of that iteration.
 
-**panic and recover**. A panic stops the current function, runs its deferred calls, then its
-caller's, up the stack. If nothing recovers, the program prints the value and a stack trace and exits with
+**panic and recover**. You'll meet panics long before you write one, because the runtime raises them
+for bugs such as an index past the end of a slice. A panic stops the current function, runs its deferred
+calls, then its caller's, up the stack. If nothing recovers, the program prints the value and a stack trace and exits with
 status 2. The runtime panics on index out of range, nil map writes, nil pointer dereferences, integer
 division by zero and failed type assertions. **Read a trace from the top**: the first line says
 what happened, `goroutine 1 [running]:` follows, then frames innermost-first, each a function and then a
 `file:line`. The first frame in your own file is where to look.
 
 `recover()` stops a panic only when a deferred function calls it *directly*. Called anywhere
-else, including from a helper the deferred function calls, it returns nil and the panic carries on. The one idiomatic use is turning a panic into an error at a boundary you own: a request handler, a
-plugin call, a calculator line.
+else, including from a helper the deferred function calls, it returns nil and the panic carries on. So when
+a program still crashes although you wrote `recover()`, look first at where the call sits.
+
+The one idiomatic use is turning a panic into an error at a boundary you own: a request handler, a
+plugin call, a calculator line. One bad request or one bad line then fails on its own, and the rest of the
+program keeps running.
 
 ```go
 // recover, called directly by a deferred function, stops a panic.
@@ -230,10 +278,16 @@ the goroutine that panicked.
 
 ## 2. Closures and higher-order functions
 
+Once a function is a value, you can pass behaviour around the way you pass data: a sort order, a filter, a
+step in a request pipeline. Closures give those functions a memory of their own without globals, which is
+what makes them useful for counters, caches and test fakes.
+
 **Functions are values**. A function type such as `func(int, int) int` describes every function
 with that signature. Variables, parameters, results and map values can hold functions. The zero value is
-nil, calling a nil function panics, and function values compare only with nil. A map from names
-to functions is a compact dispatch table, and Exercise 4 is built on one.
+nil, and function values compare only with nil. Calling a nil function panics with
+`invalid memory address or nil pointer dereference`, the same message as a nil pointer, which puzzles most
+people the first time. A map from names to functions is a compact dispatch table, and Exercise 4 is built
+on one. Look the name up with comma-ok, as below, so a missing entry never becomes a nil call.
 
 ```go
 // Functions are values: store them, pass them, look them up.
@@ -277,6 +331,8 @@ main.binOp true
 copies of their values. It sees later changes, its own changes are seen outside, and the variables live as
 long as the closure does. Each call to `counter` makes a new `n`, so two counters are independent. Since Go
 1.22 every loop iteration has its own loop variable, so closures made in a loop capture different values.
+Older tutorials add `i := i` inside the loop to get that effect, and you no longer need it. Coming from
+Python, note that a Go closure can assign to an outer variable directly, with no `nonlocal`.
 
 ```go
 // A closure shares the variables it uses; each loop iteration has its own.
@@ -373,8 +429,9 @@ Output:
 HELLO, ADA!
 ```
 
-**Functional options** combine all three for configuration with sensible defaults. You'll see this pattern in
-gRPC, the AWS SDK and most Go libraries:
+**Functional options** combine all three for configuration with sensible defaults. They do the job default
+parameters do in other languages: callers name only what they change, and you can add an option later
+without breaking a single caller. You'll see this pattern in gRPC, the AWS SDK and most Go libraries:
 
 ```go
 // fragment
@@ -395,7 +452,12 @@ srv := NewServer(":8080", WithTimeout(time.Second)) // srv.timeout is 1s
 
 ## 3. Recursion and tree recursion
 
-**Recursion**. A function may call itself, and it needs a base case. A function *literal* can't
+Some data is shaped like a tree, and a recursive function is the most direct way to visit it, because the
+code has the same shape as the data. This section gives you one pattern that you'll reuse for directories,
+HTML pages and JSON documents.
+
+**Recursion**. A function may call itself, and it needs a base case. Without one, or with one the input
+never reaches, the program dies with `fatal error: stack overflow`. A function *literal* can't
 refer to itself through `:=` in the same statement (`undefined: fib`), because a local name's scope starts
 after its declaration. Declare first with `var fib func(int) int`, then assign. Goroutine stacks grow as
 needed, so moderate depth is fine, but Go has no tail-call elimination: very deep linear recursion should be
@@ -404,7 +466,8 @@ a loop.
 **Tree recursion** is where recursion pays. Trees are everywhere: file systems, JSON documents, HTML,
 org charts, ASTs (unit 18). The shape is always the same: handle this node, then recurse into each child.
 Pass a **visitor function** so one walk serves many jobs, such as printing, counting or searching. The
-closure collects results without globals.
+closure collects results without globals. When a walk goes wrong, print the depth and the node's name at
+the top of the function: the indented trace shows where it went astray.
 
 ```go
 // Tree recursion: a walk that calls itself on every child.
@@ -457,7 +520,9 @@ shop
 **An HTML tree walk.** `golang.org/x/net/html` parses a page into a tree of `*html.Node`, where children are
 linked by `FirstChild`/`NextSibling`. Recursing returns the counts from each subtree, and the caller adds
 them. This is the shape of MH-11's homework and of Lab 3 Part B. It needs the module, so run
-`go get golang.org/x/net/html` from the workbook root first.
+`go get golang.org/x/net/html` from the workbook root first. If you forget, the build stops with
+`no required module provides package golang.org/x/net/html`, and the next line of the message gives the
+command.
 
 ```go
 // Walk an HTML parse tree recursively, counting words and images.
@@ -505,13 +570,17 @@ for every entry, and returning `filepath.SkipDir` prunes a branch. It's the visi
 
 ## 4. Program design: Hog in Go
 
+Until now each task has been a function or two. Hog is the first where the way you split the program into
+functions matters as much as whether it runs.
+
 Project 1 is a small game, Hog: two players race a die to 100 under a few house rules, and strategies decide
 when to stop rolling. It is small enough to finish and big enough to need design. These are the habits it
 practises, and they carry to every service you'll write.
 
 **Keep the core pure.** Rules go in functions that take inputs and return results: no printing, no reading
 stdin, no global state. `main` is a thin shell that parses arguments, calls the core and prints. Pure functions
-are trivial to test.
+are trivial to test. If you catch yourself adding a `Println` inside a rule to see what it does, write a test
+case for that rule instead.
 
 **Make the outside world a parameter.** Randomness, time and input are what make programs hard to test.
 Pass them in as function values, and tests pass fakes:
@@ -543,10 +612,12 @@ over a `bufio.Scanner` that asks "roll or hold?". A logging die is a `Dice` that
 roll. Behaviour is assembled from small functions, not from a class hierarchy.
 
 **Name the rules, not the mechanics.** Constants such as `goal = 100` and functions such as `takeTurn` and
-`play`. A reader should find each rule in one place.
+`play`. A reader should find each rule in one place. When a rule changes, or the project's stretch task
+adds one, you then edit one constant or one function instead of hunting for every `25`.
 
 **Measure, don't guess.** Which strategy is better? Play 20,000 seeded games, alternate who starts, and
-compare win rates. A fixed seed makes a run reproducible, and then you can reason about it.
+compare win rates. A fixed seed makes a run reproducible, and then you can reason about it. Intuition about
+dice is often wrong, and a few hand-played games can't tell a 52% strategy from a 48% one.
 
 **Simplicity is a feature** (Pike's talk). Hog needs no interfaces, no goroutines and no packages beyond one
 folder. Reach for those when a problem asks for them, not before.
@@ -564,6 +635,23 @@ folder. Reach for those when a problem asks for them, not before.
 - Tree recursion with a visitor function separates walking from what you do at each node.
 - Design: pure core, thin `main`, outside world (dice, time, input) passed in as function values.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `missing return` at a function's closing brace | The last statement isn't a terminating one, often an `if … else if` with no final `else`. End with `else` or with a `return`. | Section 1, Declarations |
+| `cannot use xs (variable of type []int) as int value in argument to sum` | You passed a slice to a variadic function without `...`. Write `sum(xs...)`. | Section 1, Variadic parameters |
+| The caller's slice didn't grow after your function appended to it | `append` changed only the function's copy of the slice header. Return the new slice and assign it in the caller. | Section 1, Arguments are passed by value |
+| A deferred call prints an older value than you expected, or a closure a newer one | Arguments to a deferred call are evaluated at the `defer` statement; a closure reads its variables when it runs. | Section 1, defer; section 2, Closures |
+| `open …: too many open files` | `defer f.Close()` sits inside a loop, so nothing closes until the function returns. Move the loop body into its own function. | Section 1, Not in a loop |
+| `panic: runtime error: invalid memory address or nil pointer dereference` on a line that calls a function value | The function value is nil: a map lookup that missed, or a field that was never set. Check with comma-ok or `!= nil` first. | Section 2, Functions are values |
+| The program still crashes with `panic:` although you call `recover()` | `recover` isn't called directly by a deferred function: it's in ordinary code, or in a helper. | Section 1, panic and recover |
+| `no required module provides package golang.org/x/net/html` | The module isn't in `go.mod` yet. Run `go get golang.org/x/net/html` from the workbook root. | Section 3, An HTML tree walk |
+
+Still stuck? Reread the section the table points to, then the matching reading above; the Go blog's "Defer,
+Panic, and Recover" settles most `defer` questions. In the VS Code panel, `/hint` followed by the task name
+gives you one hint at a time, never the answer.
+
 ## Check yourself
 
 1. What does `func f() (n int) { defer func() { n++ }(); return 10 }` return, and why?
@@ -575,11 +663,11 @@ folder. Reach for those when a problem asks for them, not before.
 
 <details><summary>Answers</summary>
 
-1. 11. `return 10` sets `n` to 10, then the deferred closure increments it, then `f` returns.
-2. When `xs` has spare capacity, `append` writes into the shared array (past the caller's length). The caller's `len` never changes: it has its own header.
-3. `1`, because the argument was evaluated at the `defer` statement. The closure version prints `2`, because it reads `i` when it runs.
-4. The scope of `fib` begins after the declaration, so the literal can't see it. Declare first with `var fib func(int) int`, then assign.
-5. No. `recover` must be called directly by the deferred function. From the helper it returns nil and the panic continues.
-6. So tests can pass a deterministic `fixedDice(...)` and know the exact outcome. Randomness becomes an input, not a hidden dependency.
+1. 11. `return 10` sets `n` to 10, then the deferred closure increments it, then `f` returns. (Section 1, Changing named results.)
+2. When `xs` has spare capacity, `append` writes into the shared array (past the caller's length). The caller's `len` never changes: it has its own header. (Section 1, Arguments are passed by value.)
+3. `1`, because the argument was evaluated at the `defer` statement. The closure version prints `2`, because it reads `i` when it runs. (Section 1, defer.)
+4. The scope of `fib` begins after the declaration, so the literal can't see it. Declare first with `var fib func(int) int`, then assign. (Section 3, Recursion.)
+5. No. `recover` must be called directly by the deferred function. From the helper it returns nil and the panic continues. (Section 1, panic and recover.)
+6. So tests can pass a deterministic `fixedDice(...)` and know the exact outcome. Randomness becomes an input, not a hidden dependency. (Section 4, Make the outside world a parameter.)
 
 </details>

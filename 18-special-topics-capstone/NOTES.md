@@ -8,7 +8,35 @@
 |-|-|
 | **GO7 topics** | Interpreters in Go: lexing · Interpreters in Go: parsing and evaluation · unsafe, cgo, WebAssembly and the runtime · Capstone: designing a microservice system · Final review and parting thoughts |
 | **Spec** | Package unsafe; Size and alignment guarantees |
-| **Practice** | [README.md](README.md): 2 drills, Lab 13, the Capstone, the Final |
+| **Practice** | [README.md](README.md): 3 drills, Lab 13, the Capstone, the Final |
+
+## Before you start
+
+This is the last unit, and it draws on nearly everything before it. The interpreter uses closures and
+recursion from [unit 3's section on closures](../03-functions/NOTES.md#2-closures-and-higher-order-functions)
+and unit 5's errors as values. `unsafe` picks up where [unit 10's section on mechanical sympathy](../10-performance/NOTES.md#1-mechanical-sympathy)
+used `unsafe.Sizeof` to lay out structs. The capstone is units 12 to 16 put together: Project 4's
+invoicing API, gRPC, [events through NATS](../15-event-driven/NOTES.md#1-event-driven-architecture-and-nats-jetstream)
+and [Kubernetes](../16-cloud-native/NOTES.md#2-kubernetes-for-go-services).
+
+You started this course with `go run .` on a single file. You now write services that keep working
+while their dependencies fail, and tests that prove it. This unit adds a few new tools, but mostly it
+checks whether the pieces you already have fit together.
+
+The hardest part is the capstone, and what makes it hard is scope rather than any one technique. You've
+built every piece of it before: a gRPC server, an outbox, an idempotent consumer, a manifest. What's new
+is keeping three services, a gateway and a message broker consistent while you change them. It's worth
+it because that is the shape of most Go work in industry, and a system that survives its own failure
+drills is something you can show to other people.
+
+A good way through:
+
+1. Watch the ★ videos.
+2. Read sections 1 to 3 with a playground open; each is a short topic of its own. If the Pratt loop in
+   section 2 doesn't click, the Pratt article in the reading list is the best second explanation.
+3. Read section 4 slowly, and more than once. The capstone's first stage is a design document, and
+   this section is what it's built from.
+4. Answer Check yourself, then start the [practice](README.md). Leave the Final for last.
 
 ## Watch
 
@@ -36,6 +64,10 @@
 - For the final review: [Effective Go](https://go.dev/doc/effective_go), [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments), [Google's Go style guide](https://google.github.io/styleguide/go/), [100 Go Mistakes](https://100go.co/).
 
 ## 1. Interpreters in Go: lexing
+
+A small interpreter is one of the best exercises in program design. It splits cleanly into stages,
+each one testable on its own, and the same techniques turn up in config parsers, query languages and
+linters. The lexer is the first stage.
 
 An interpreter is a pipeline. Each stage has one job and a type you can test:
 
@@ -86,6 +118,10 @@ state functions but drops the goroutine: `emit` stores the token and the parser 
 That is a good example of "don't use concurrency for what is really just control flow".
 
 ## 2. Interpreters in Go: parsing and evaluation
+
+Parsing is where most first interpreters get stuck, because precedence and associativity seem to need
+a separate function for every level. Pratt parsing replaces those with one loop and a table of binding
+powers. Once the tree is right, the evaluator is little more than one type switch.
 
 The **parser** turns tokens into an **abstract syntax tree**. Each node type is a Go struct, and
 an interface with an unexported marker method closes the set:
@@ -143,6 +179,11 @@ func (p *parser) expr(minPrec int) (Node, error) {
 `1 - 2 - 3 * 4` parses as `Binary{"-", Binary{"-", 1, 2}, Binary{"*", 3, 4}}`: subtraction groups to the
 left, and `*` binds tighter. Make an operator right-associative (like `^` for powers) by recursing with
 `precedence[op]-1`.
+
+A common trap: every path through `prefix` must consume at least one token. If one doesn't, `expr` and
+`prefix` call each other forever without moving, and the program dies with
+`fatal error: stack overflow`. When that happens, look at the token the parser was on, not at the
+recursion.
 
 The **evaluator** walks the tree. A type switch over the node types is the whole thing, and the
 environment is a map from names to values:
@@ -215,6 +256,11 @@ The walk printed `binary -`, `binary *`, `ident price`, `binary +`, `ident rate`
 
 ## 3. unsafe, cgo, WebAssembly and the runtime
 
+These are the places where Go hands you controls it normally keeps: memory layout, calls into C, a
+different target platform, and the runtime's own settings. You won't need them often. When you do,
+it's usually because a profile, a library or a deployment target forced your hand, and you need to
+know what you're giving up.
+
 **unsafe** is a package built into the compiler that steps outside the type system. The
 spec warns that a package using it "must be vetted manually for type safety and may not be portable".
 
@@ -268,7 +314,9 @@ fmt.Println("vowels:", C.count_vowels(cs)) // vowels: 4
 
 - builds: you need a C toolchain, cross-compiling gets hard, and the binary becomes dynamically linked
   (`file` says `dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2`);
-- with `CGO_ENABLED=0`, the files using `import "C"` are excluded from the build;
+- with `CGO_ENABLED=0`, the files using `import "C"` are excluded from the build. If neither
+  `CGO_ENABLED` nor `CC` is set and no C compiler is on the `PATH`, Go turns cgo off by itself, so a
+  slim build image can drop those files without you asking;
 - the C side has no memory safety, and C memory is your job: the `C.free` above;
 - calls: Go 1.26 cut the per-call overhead by about 30%, but a call is still far dearer than a Go
   call. Batch work per call.
@@ -298,6 +346,11 @@ js.Global().Get("console").Call("log", js.Global().Call("shout", "hello from go"
 `GOOS=js GOARCH=wasm go build -o shout.wasm`, then `node "$(go env GOROOT)/lib/wasm/wasm_exec_node.js" shout.wasm`,
 printed `HELLO FROM GO!`. The `.wasm` file was 2.0 MB: the whole Go runtime comes along.
 
+This example calls `shout` before `main` returns. A program that exports functions for a page to call
+later has to keep `main` running, because the exports stop working when it returns: the next call from
+JavaScript fails with `Error: Go program has already exited`. Also take `wasm_exec.js` from the same
+Go installation that built the `.wasm` file: the glue and the module are a matched pair.
+
 The same kind of plain Go program built for `wasip1` ran under wazero
 (`go run github.com/tetratelabs/wazero/cmd/wazero@latest run hello.wasm a b`) and printed:
 
@@ -311,6 +364,8 @@ The sandbox is the point: the module sees no filesystem until the host mounts on
 `//go:wasmexport` exports Go functions to the host, so Go code can be a plugin inside another program.
 
 **The runtime.** Every Go binary carries a scheduler, a garbage collector and a memory allocator.
+You'll rarely need to tune them, but when a pod is killed for memory or a service behaves differently
+in a container than on your machine, these are the first places to look.
 
 - **Scheduler (G-M-P):** goroutines (G) run on OS threads (M), and each thread needs a processor (P)
   to run Go code. There are `GOMAXPROCS` Ps, each with its own run queue, and idle Ps steal work. A
@@ -360,6 +415,11 @@ Read it as: cycle 2, at 17 ms after start, 3% of CPU spent in GC so far; heap 3 
 end, 1 MB live; next goal 4 MB; 4 Ps.
 
 ## 4. Capstone: designing a microservice system
+
+The capstone asks you to design before you build, and this section is the toolkit for that: where to
+draw service boundaries, how to keep business rules out of the plumbing, how services talk, and how
+the system behaves when parts of it fail. You've met most of the techniques in units 12 to 16. What's
+new is choosing between them.
 
 Microservices are a tool for scaling *teams and deployments*, not code. Each service can be built,
 deployed and scaled by one team without coordinating with the others. You pay for that with
@@ -460,6 +520,9 @@ proto/  deploy/{compose,k8s}/  docs/design.md
 
 ## 5. Final review and parting thoughts
 
+The Final covers the whole course, and this table is the map for revising it. If a row doesn't ring a
+bell, start with that unit's Key points and Check yourself before you reread its sections.
+
 The course in one line per unit, the idea to keep:
 
 | Unit | Keep this |
@@ -500,6 +563,23 @@ container-aware `GOMAXPROCS`, 1.26's Green Tea GC and 1.27's generic methods).
 - Microservices: boundaries by capability, data owned per service, ports and adapters inside, gRPC
   for questions, events for facts, an outbox for reliability, timeouts everywhere.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `fatal error: stack overflow` from your parser | A path through `prefix` returned without consuming a token, so `expr` and `prefix` call each other forever. | Section 2, Pratt parsing |
+| `build constraints exclude all Go files in …` when building the cgo example | cgo was off: `CGO_ENABLED=0`, or no C compiler on the `PATH`, so every file with `import "C"` was dropped. | Section 3, cgo |
+| `cgo: C compiler "gcc" not found: exec: "gcc": executable file not found in $PATH` | `CGO_ENABLED=1` is set but the machine or build image has no C toolchain. | Section 3, cgo |
+| `possible misuse of unsafe.Pointer` from `go vet` | A `uintptr` was kept in a variable and converted back later. The conversion must happen within one expression; `unsafe.Add` avoids the arithmetic. | Section 3, unsafe |
+| `imports syscall/js: build constraints exclude all Go files in …` | `syscall/js` exists only for `GOOS=js GOARCH=wasm`. Set both, and keep files that import it behind `//go:build js && wasm`. | Section 3, WebAssembly |
+| The page loads, but calling your Go function fails with `Error: Go program has already exited` | `main` returned, and the exported functions stopped working with it. | Section 3, WebAssembly |
+| `open /etc/hostname: Bad file number` under wazero | The host mounted no directory, so the module can't see any files. | Section 3, WebAssembly |
+| A capstone drill charges a customer or sends an email twice | The consumer isn't idempotent. With at-least-once delivery, a redelivered event after a crash is normal, not an error. | Section 4, Between services; unit 15, section 3 |
+
+Still stuck? Reread the section the table points to, then the matching reading above: the cgo wiki,
+the Go wiki's WebAssembly page and the Pratt article each cover more cases than these notes. In the VS
+Code panel, `/hint` followed by the task name gives you one hint at a time, never the answer.
+
 ## Check yourself
 
 1. Why does the Pratt loop recurse with `precedence[op]` for left-associative operators? What changes for a right-associative one?
@@ -511,11 +591,11 @@ container-aware `GOMAXPROCS`, 1.26's Green Tea GC and 1.27's generic methods).
 
 <details><summary>Answers</summary>
 
-1. With the same precedence as the bound, the inner call stops before another operator of the same level, so `a - b - c` builds `(a - b) - c`. For right associativity, recurse with `precedence[op] - 1`, so the inner call also takes the next operator of the same level: `a ^ (b ^ c)`.
-2. Between the two statements, the GC doesn't know `addr` refers to `x`. The object could move (stacks are copied when they grow) or be freed. The conversion must happen in one expression; `go vet` flags it.
-3. A C toolchain in the build image; a dynamically linked binary (no `scratch`/static distroless without extra work); harder cross-compiling; memory-unsafe C code inside your process; per-call overhead. Any three.
-4. WASI modules see only the directories the host pre-opens. Here none were, so the file descriptor lookup fails. Mount a directory with the runtime, for example wazero's `-mount /data:/data`.
-5. `GOMEMLIMIT` set a little under the limit (say `1800MiB`). With only `GOGC=100`, the heap may grow to about twice the live set (2.2 GB) before the next cycle, which is past the limit. The memory limit makes the GC collect earlier, before the kernel kills the pod.
-6. Creating an order is a fact that Payments reacts to, and Orders doesn't need Payments' answer to finish. Publish `orders.created` through an outbox. Use gRPC only when the caller needs an answer to continue.
+1. With the same precedence as the bound, the inner call stops before another operator of the same level, so `a - b - c` builds `(a - b) - c`. For right associativity, recurse with `precedence[op] - 1`, so the inner call also takes the next operator of the same level: `a ^ (b ^ c)`. (Section 2, Pratt parsing.)
+2. Between the two statements, the GC doesn't know `addr` refers to `x`. The object could move (stacks are copied when they grow) or be freed. The conversion must happen in one expression; `go vet` flags it. (Section 3, unsafe.)
+3. A C toolchain in the build image; a dynamically linked binary (no `scratch`/static distroless without extra work); harder cross-compiling; memory-unsafe C code inside your process; per-call overhead. Any three. (Section 3, cgo.)
+4. WASI modules see only the directories the host pre-opens. Here none were, so the file descriptor lookup fails. Mount a directory with the runtime, for example wazero's `-mount /data:/data`. (Section 3, WebAssembly.)
+5. `GOMEMLIMIT` set a little under the limit (say `1800MiB`). With only `GOGC=100`, the heap may grow to about twice the live set (2.2 GB) before the next cycle, which is past the limit. The memory limit makes the GC collect earlier, before the kernel kills the pod. (Section 3, The runtime.)
+6. Creating an order is a fact that Payments reacts to, and Orders doesn't need Payments' answer to finish. Publish `orders.created` through an outbox. Use gRPC only when the caller needs an answer to continue. (Section 4, Between services.)
 
 </details>

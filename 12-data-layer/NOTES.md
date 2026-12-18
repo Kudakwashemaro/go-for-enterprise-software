@@ -9,6 +9,33 @@
 | **GO7 topics** | database/sql fundamentals · Postgres with pgx, sqlc and migrations · Transactions, repositories and caching with Redis |
 | **Practice** | [README.md](README.md): 3 drills, Lab 9 |
 
+## Before you start
+
+This unit builds on ideas you already have. The repository is an interface defined where it's used
+([unit 4](../04-methods-interfaces/NOTES.md#3-interfaces-in-detail)). `ErrNotFound` and friends are
+the sentinel and typed errors of [unit 5](../05-errors-packages-modules/NOTES.md#1-error-handling).
+Fakes and `t.Skip` come from unit 6, section 3, and every query takes a
+[context from unit 7](../07-concurrency-1/NOTES.md#4-context). The races of
+[unit 8](../08-concurrency-2/NOTES.md#3-concurrency-gotchas-and-the-race-detector) come back as lost
+updates, which a mutex in Go can't prevent once two processes share one database.
+
+What's hard here is that there are now three moving parts: your Go code, the database, and the
+containers that run it. When something fails, first work out which one. `connection refused` means a
+container isn't up, a missing table means a migration hasn't run, and a wrong answer with no error is
+usually your Go code. It's worth the effort: almost every service you'll work on stores data, and the
+habits here (parameters, short transactions, constraints in the schema) prevent the bugs that cost
+real money.
+
+A way through:
+
+1. Watch the ★ videos.
+2. Start the services from the setup below before you read on, and check they answer:
+   `docker compose ps`, run next to your `compose.yaml`, shows Postgres as healthy, and
+   `psql "$DATABASE_URL" -c 'select 1'` prints one row.
+3. Read the notes with `psql` open beside them, and run the queries yourself.
+4. Answer Check yourself, then start the [practice](README.md). Run tests with `-v` the first few
+   times, so you can see that they ran rather than skipped.
+
 ## Watch
 
 | | Video | Who | Length |
@@ -48,9 +75,16 @@ services:
 ```
 
 `export DATABASE_URL=postgres://dev:dev@127.0.0.1:55432/shop`, then `psql "$DATABASE_URL"` to look around.
-`docker compose down -v` deletes everything.
+`docker compose down -v` deletes everything. An exported variable lives only in the terminal where you
+typed it, so a new terminal needs the `export` again. The host ports, 55432 and 56379, stay clear of
+a Postgres or Redis you may already run on the usual 5432 and 6379.
 
 ## 1. database/sql fundamentals
+
+Every Go program that talks to a SQL database goes through `database/sql` or something built like it,
+so its rules about connections and rows apply to the rest of this unit. Most data-layer bugs in Go
+come from three things covered here: connections that are never given back, NULLs, and SQL built from
+strings.
 
 `database/sql` is the standard interface to SQL databases. A *driver* registers itself under a name. For
 PostgreSQL, use pgx's driver (`_ "github.com/jackc/pgx/v5/stdlib"`, name `"pgx"`). The key facts:
@@ -107,10 +141,20 @@ The rules that prevent most bugs:
 | set `SetMaxOpenConns`, `SetMaxIdleConns`, `SetConnMaxIdleTime` | the default pool is unbounded, and the database is not |
 | store money as integer cents (`bigint`) | `float64` can't represent 0.10 exactly |
 
+The first row deserves a second look, because a leak doesn't fail where it happens. It fails later, in
+some other query that waits for a free connection and gives up with `context deadline exceeded`. When
+you see that error on a query that should be instant, look for a `QueryContext` without its
+`defer rows.Close()`.
+
 Let the database enforce integrity with `NOT NULL`, `UNIQUE`, `CHECK` and foreign keys. The bad insert
 above was stopped by a `CHECK (price_cents >= 0)`, not by Go code.
 
 ## 2. Postgres with pgx, sqlc and migrations
+
+`database/sql` works with any database, but at work a team usually picks one and uses it fully. This
+section covers three tools that Go teams on PostgreSQL commonly use together: pgx for the connection,
+goose so that every copy of the database has the same schema, and sqlc so that a mistake in your SQL
+fails when you generate code instead of in production.
 
 **pgx native.** For PostgreSQL-only code, pgx's own API is faster and understands more Postgres types
 (arrays, `jsonb`, `uuid`, `COPY`, `LISTEN/NOTIFY`). Its pool is `pgxpool.Pool`, and `CollectRows` maps
@@ -182,6 +226,9 @@ migrated: OK    up 00001_create_products.sql (9.53ms)
 migrated: OK    up 00002_create_orders.sql (12.89ms)
 ```
 
+`fs.Sub` matters here. Without it, the embedded files sit under `migrations/`, goose looks for them at
+the top of the tree, and `NewProvider` fails with `no migrations found`.
+
 Never edit a migration that has run anywhere else. Add a new one. Test that every `Down` works by running
 Up, Down to 0 and Up again in CI.
 
@@ -227,11 +274,18 @@ func (q *Queries) TakeStock(ctx context.Context, arg TakeStockParams) (int32, er
 func (q *Queries) WithTx(tx pgx.Tx) *Queries
 ```
 
-A typo in a column name is now a `sqlc generate` error, not a production 500. `store.New(db)` accepts
+A typo in a column name is now a `sqlc generate` error, not a production 500: sqlc prints the file,
+line and column, followed by `column "bdy" does not exist`. Work in that order: change a migration,
+run `sqlc generate`, then write the Go that calls the new function. `store.New(db)` accepts
 anything with `Exec`, `Query` and `QueryRow` (the generated `DBTX` interface), so the same queries run on
 a pool or inside a transaction. Run `sqlc diff` in CI to catch generated code that wasn't regenerated.
 
 ## 3. Transactions, repositories and caching with Redis
+
+Correct single queries stop being enough once two requests change the same rows at the same moment,
+or once a slow query runs on every page view. This section covers the three answers: transactions for
+changes that must happen together, repositories so business code doesn't care where data lives, and
+a cache for data that's read far more often than it changes.
 
 **Transactions** make several statements all-or-nothing. With pgx, `pgx.BeginFunc` begins, runs your
 function, and commits if it returns nil or rolls back if it returns an error (or panics):
@@ -286,7 +340,8 @@ Rob's lamp was taken and then rolled back with the rest of his order. The patter
   rows you'll change based on what you read. For stricter isolation, pass
   `pgx.TxOptions{IsoLevel: pgx.Serializable}` to `BeginTxFunc` and retry on error `40001`.
 
-**Repositories.** Your business code shouldn't import pgx. Define what it needs as an interface in the
+**Repositories.** Your business code shouldn't import pgx. Then its rules can be tested without
+Docker, and the storage can change without touching them. Define what it needs as an interface in the
 domain package, implement it with sqlc in a storage package, and inject it:
 
 ```go
@@ -303,7 +358,12 @@ Test the Postgres implementation against a real database: mocks of SQL prove not
 own schema, so tests can run in parallel and leave nothing behind. Pass `search_path` in the connection
 string, run the migrations, and drop the schema in `t.Cleanup`. Test the services with a fake repository
 (a map), with no database at all. One trap: `t.Context()` is already cancelled when cleanup functions
-run, so use `context.Background()` for the `DROP SCHEMA`.
+run, so use `context.Background()` for the `DROP SCHEMA`. Otherwise the drop fails with
+`context canceled` and the schemas pile up.
+
+Tests that need a database call `t.Skip` when `TEST_DATABASE_URL` is unset, so `go test ./...` still
+works on a machine without Docker. The catch is that a package whose tests all skipped prints the same
+`ok` line as one whose tests passed. Run with `-v` and look for `--- SKIP` before you trust a green run.
 
 **Caching with Redis.** Redis is an in-memory key-value server. The usual pattern is **cache-aside**: read
 the cache, on a miss load from the database and store the result with a TTL, and delete the key whenever
@@ -362,6 +422,22 @@ that can be wrong.
 - Repositories keep pgx out of business code. Test them against a real database with a schema per test.
 - Cache-aside with TTL plus invalidation after commit. Degrade when Redis is down, and measure before caching.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `dial tcp 127.0.0.1:55432: connect: connection refused` (`:56379` for Redis) | The container isn't running or isn't ready yet. Start compose with `--wait`, then check `docker compose ps`. | The setup, under Read |
+| The connection error names your own login and port 5432 instead of `dev` and 55432 | `DATABASE_URL` is empty in this terminal, so pgx fell back to its defaults. Export it again. | The setup, under Read |
+| `docker compose up` fails because port 55432 or 56379 is already allocated | Another container, or an old copy of this one, holds the port. `docker ps` lists what's running; stop it, or change the host port in `compose.yaml` and in your URLs. | The setup, under Read |
+| `go test` prints `ok`, yet nothing touched the database | The tests skipped because `TEST_DATABASE_URL` or `TEST_REDIS_ADDR` is unset. `go test -v` shows the `--- SKIP` lines. | Section 3, Repositories |
+| A query fails because the table doesn't exist (SQLSTATE `42P01`) | The migrations haven't run on this database, or not in this test's schema. Run goose `up`, and check that your test helper migrates every new schema. | Section 2, Migrations with goose |
+| `no migrations found` | The provider got the embedded tree without `fs.Sub`, so it looked in the wrong folder. Pass it `fs.Sub(migrations, "migrations")`. | Section 2, Migrations with goose |
+| `context deadline exceeded` on a query that should be instant | The pool is empty because some `Rows` were never closed. Find the `QueryContext` without its `defer rows.Close()`. | Section 1, the rules table |
+| `converting NULL to string is unsupported` | A nullable column is scanned into a plain `string`. Scan into `sql.NullString`, `sql.Null[T]` or a pointer. | Section 1, the rules table |
+
+Still stuck? Reread the section the table points to, then try the matching reading above. In the VS
+Code panel, `/hint` followed by the task name gives you one hint at a time, never the answer.
+
 ## Check yourself
 
 1. Your service starts fine with a wrong database password and only fails on the first request. Why, and how do you make it fail at start-up instead?
@@ -373,11 +449,11 @@ that can be wrong.
 
 <details><summary>Answers</summary>
 
-1. `sql.Open` and `pgxpool.New` don't need a successful connection. Call `PingContext` (or `pool.Ping`) at start-up and exit if it fails.
-2. Every open `Rows` holds a connection, so the pool runs dry. With a bounded pool, new queries wait until their context times out (`context deadline exceeded`); with an unbounded one, the database runs out of connections.
-3. Any value containing a quote breaks the query, and a crafted one (`x' OR '1'='1`) changes its meaning (SQL injection). Data from files, other services or old rows is input too. Parameters can't be confused with SQL.
-4. Two orders: a lost update, and you've oversold. Update atomically (`SET stock = stock - 1` with `CHECK (stock >= 0)`, or `WHERE stock >= 1` and check the rows affected), or lock with `SELECT … FOR UPDATE` inside the transaction.
-5. It's the one true schema: sqlc checks queries against exactly what the database will have, and the schema isn't written twice.
-6. Treat errors other than `redis.Nil` as a miss: log them, serve from the database, skip the `Set`, use short timeouts so requests don't hang, and recover on its own when Redis returns.
+1. `sql.Open` and `pgxpool.New` don't need a successful connection. Call `PingContext` (or `pool.Ping`) at start-up and exit if it fails. (Section 1, the key facts.)
+2. Every open `Rows` holds a connection, so the pool runs dry. With a bounded pool, new queries wait until their context times out (`context deadline exceeded`); with an unbounded one, the database runs out of connections. (Section 1, the rules table.)
+3. Any value containing a quote breaks the query, and a crafted one (`x' OR '1'='1`) changes its meaning (SQL injection). Data from files, other services or old rows is input too. Parameters can't be confused with SQL. (Section 1, the key facts.)
+4. Two orders: a lost update, and you've oversold. Update atomically (`SET stock = stock - 1` with `CHECK (stock >= 0)`, or `WHERE stock >= 1` and check the rows affected), or lock with `SELECT … FOR UPDATE` inside the transaction. (Section 3, Transactions.)
+5. It's the one true schema: sqlc checks queries against exactly what the database will have, and the schema isn't written twice. (Section 2, sqlc.)
+6. Treat errors other than `redis.Nil` as a miss: log them, serve from the database, skip the `Set`, use short timeouts so requests don't hang, and recover on its own when Redis returns. (Section 3, Caching with Redis.)
 
 </details>

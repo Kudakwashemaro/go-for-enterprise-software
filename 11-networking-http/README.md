@@ -6,7 +6,16 @@
 Servers in tests listen on `127.0.0.1:0` (a free port), never a fixed one. Every test that starts a server
 or a goroutine also stops it (`defer srv.Close()`, `t.Cleanup`). Run the tests with `-race`.
 
+Work through the page in order. This unit needs no Docker, so the check to run after every change is
+`go test -race ./11-networking-http/<task>/...`. When a test hangs instead of failing, it is usually
+waiting for a read that has no deadline: add `-timeout 30s` and the hang becomes a failure with a
+stack trace that shows where each goroutine was waiting. A score under 7 comes with a short "Fix next"
+list: fix those points, save, and the task is marked again.
+
 ## 1. Predict → `answers.md`
+
+Every item here is a default of `net/http`, `html/template` or `flag` that surprises people in real
+services. Guess first, then run it: a wrong guess is a default you'd otherwise have met in production.
 
 - **P1.** A test server answers every request with 404. What does `resp, err := http.Get(srv.URL); fmt.Println(err == nil, resp.StatusCode)` print?
 - **P2.** A mux has `"GET /items/{id}"` and `"GET /items/new"`. Which handler gets `GET /items/new`? Which gets `GET /items/old`?
@@ -16,6 +25,9 @@ or a goroutine also stops it (`defer srv.Close()`, `t.Cleanup`). Run the tests w
 - **P6.** A CLI defines `-n` with `flag`. What does `fs.Args()` hold for `repeat hi -n 2`, and what is `*n`?
 
 ## 2. Break it → `_break/<name>/main.go`
+
+These are the messages you'll meet in your first week of network code. Seeing each one once, on
+purpose, means you'll read it correctly when a server won't start or a test can't connect.
 
 | Name | Make this happen |
 |------|------------------|
@@ -53,6 +65,11 @@ $ go run ./11-networking-http/d1-comics search -in /tmp/comics.json sheep
 
 **Explain** (comment at the top of main.go): Why is `http.DefaultClient` a poor choice for this tool, and what would happen without the timeout if xkcd stopped answering?
 
+**If you get stuck:** section 1 of the notes, The client, has the request shape to copy, and section 4,
+Command-line tools, has the `FlagSet` you'll need once per subcommand. Write one function that fetches
+a single comic and reports found, missing or failed, so the 404 decision lives in one place, and let
+`fetch` loop over it. The `-base` flag is what lets a test hand in `srv.URL` from `httptest.NewServer`.
+
 ### d2-chat: a TCP chat server
 
 Folder: `11-networking-http/d2-chat/`
@@ -79,6 +96,13 @@ terminal 1: $ nc localhost 9000          terminal 2: $ nc localhost 9000
 
 **Explain:** TCP can split one `Write` into several reads. Why doesn't that break this protocol, and which line of your code is responsible?
 
+**If you get stuck:** section 2 of the notes has the accept loop and read deadlines, and unit 8,
+section 2, helps you choose between a hub and a mutex. Grow it in steps: echo one client, then names,
+then broadcast, then `/who`. The broadcaster never calls `Write` itself; it sends to each client's
+channel with a `select` that has a `default` case (unit 7), so a full channel is noticed at once. In
+tests, set a read deadline on each client connection, so a message that never arrives fails the test
+instead of hanging it.
+
 ### d3-live-counter: templates and WebSockets together
 
 Folder: `11-networking-http/d3-live-counter/`
@@ -96,6 +120,11 @@ open tab, immediately.
 - [ ] The templates are embedded with `//go:embed` and parsed once at start-up, and `-race` passes.
 
 **Explain:** Why must the hub drop a slow WebSocket client rather than wait for it to catch up?
+
+**If you get stuck:** section 4 of the notes covers templates, the WebSocket handler and the hub. Get
+the page and `POST /click` working with ordinary `httptest` tests first, then add `/ws`.
+`websocket.Dial` accepts the `http://` URL that `httptest.NewServer` gives you, so the test can dial
+`srv.URL + "/ws"` as it is. Give the hub a way to stop, or its goroutine keeps running after each test.
 
 ### lab8-http-services: a link shortener (GO7 Lab 8)
 
@@ -120,6 +149,12 @@ body gets 400 with `{"error":"…"}`. A body over 4 KiB gets 413. A wrong method
 - [ ] Tests go through `httptest.NewServer` and the real router: a table covering every row above, including 400, 404, 405 and 413; a test that 50 goroutines can create links at once; and a template test with a hostile URL. All pass with `-race`.
 
 **Explain:** Your logging middleware records the status code, but `http.ResponseWriter` has no method to read it. How did you get it, and what breaks if a handler never calls `WriteHeader`?
+
+**If you get stuck:** section 3 of the notes has routing, `writeJSON`, middleware and testing through
+the real router. Build the routes in one function that returns an `http.Handler` and takes the store,
+the code generator and the logger, so `main` and the tests build the same server. `url.Parse` accepts
+almost any string (`go.dev` parses without error), so check the scheme and host yourself. For the 413,
+`errors.AsType[*http.MaxBytesError](err)` tells a body that was too large from one that was malformed.
 
 ### p3-bitcask: Bitcask key-value store (GO7 Project 3)
 
@@ -184,3 +219,18 @@ colour
 **Stretch (optional):** a TCP front end speaking a subset of the Redis protocol (`GET`, `SET`, `DEL`), so that `redis-cli -p 6380 set a b` works against your store.
 
 **Explain** (in `bitcask/doc.go`, the package comment): Why are Bitcask writes fast and reads one seek, what does that cost in memory, and what problem does merging solve?
+
+**If you get stuck:** work stage by stage, and get each one marked before you start the next.
+
+- Stage 1: the length-prefixed frame in section 2 of the notes is the same idea with more fields.
+  `io.ReadFull` turns a record cut short into `io.ErrUnexpectedEOF` for you. Check both sizes against
+  the limits before you call `make`, and treat the tombstone's `math.MaxUint32` as a marker, not as a
+  size that's too large.
+- Stage 2: open the active file for appending and keep its current size as the next write offset. When
+  `Open` scans the files and the last record of the newest one fails to decode, that's the torn write:
+  truncate the file to where that record started.
+- Stage 3: hold the store's lock only while you swap keydir entries, not while you copy data. A key
+  written during the merge already has a newer location, so swap an entry only if it still points at
+  the file you merged.
+- Stage 4: sections 3 and 4 of the notes cover the handlers, the server timeouts and `flag`
+  subcommands. `signal.NotifyContext` is explained in full in unit 13.

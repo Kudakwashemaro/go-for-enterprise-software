@@ -5,7 +5,17 @@
 Run every command from the workbook root. Tests aren't required until unit 6, but most tasks here ask
 for one or two. Copy the table-driven shape from unit 0.
 
+Work through the page in order. The drills each practise one idea: d1 and d2 receivers, d3 embedding, d4
+to d6 interfaces. Lab 4 and Exercise 5 put them together, and HW 2 is about design, so leave it until the
+rest feel routine. Before you save, run `go vet` and `staticcheck` on the task folder as well as the build:
+staticcheck catches some receiver mistakes that compile cleanly. A mark under 7 comes with a short "Fix
+next" list: fix those points, save, and the task is marked again.
+
 ## 1. Predict → `answers.md`
+
+Most of these items turn on two ideas, receivers and what an interface value holds, and predicting first
+tells you whether you really have them before a compile error does. Write
+`04-methods-interfaces/answers.md`: your prediction first, then what actually happened.
 
 - **P1.**
   ```go
@@ -30,7 +40,9 @@ for one or two. Copy the table-driven shape from unit 0.
 
 ## 2. Break it → `_break/<name>/main.go`
 
-Paste the exact compiler message (or the panic's first line, or the output) into `answers.md`.
+This unit's compiler messages are long, and the useful part is often at the end, in brackets, such as
+`(method Area has pointer receiver)`; causing each one on purpose teaches you where to look. Paste the
+exact compiler message (or the panic's first line, or the output) into `answers.md`.
 
 | Name | Make this happen |
 |------|------------------|
@@ -71,6 +83,11 @@ type Book struct {
 
 **Explain** (comment at the top of main.go): Why do all of `Library`'s methods take `*Library`, even the ones that only read?
 
+**If you get stuck:** Constructors, in section 1 of the notes, covers `NewLibrary` and the zero-value
+choice; remember that a nil map can be read but not written. The trap in `Available` is handing out the
+`*Book` pointers the library stores, which lets a caller change a book behind the library's back. Sorting by
+title is `slices.SortFunc` with `cmp.Compare`, from unit 2's section 1.
+
 ### d2-geometry: value types with methods
 
 Folder: `04-methods-interfaces/d2-geometry/`
@@ -86,6 +103,11 @@ Folder: `04-methods-interfaces/d2-geometry/`
 - [ ] `fmt.Println(p)` uses your `String` method.
 
 **Explain:** `Translate` has a value receiver, yet it changes the caller's points. Why? And why doesn't the same work for `Append`?
+
+**If you get stuck:** a receiver is copied the same way a parameter is, so before you write `Translate` and
+`Append`, reread what a copy of a slice shares (unit 2's section 2, Slices in detail). The length is the
+sum of `Dist` between neighbouring points; write the two length tests first. For the method value in
+`main`, section 1 of the notes, Method values and method expressions, has the same example with a struct.
 
 ### d3-embedding: shared fields without inheritance
 
@@ -111,6 +133,11 @@ embedded one.
 
 **Explain:** `Order` embeds `Timestamps`. Why can't you pass an `*Order` to a function that takes `*Timestamps`?
 
+**If you get stuck:** `Touch` changes the struct, so settle its receiver first (section 1 of the notes,
+Choosing a receiver). Promotion and shadowing are in section 2: once `Order` declares its own `Touch`, the
+embedded one is still reachable by its full path, as `Bird.Describe` does with `Animal`. For the `&u`
+comment, write the call, run `go build`, and copy the message.
+
 ### d4-notifier: one interface, several senders
 
 Folder: `04-methods-interfaces/d4-notifier/`
@@ -135,6 +162,11 @@ type Notifier interface {
 
 **Explain:** `MultiNotifier` is a slice type, not a struct. How does it satisfy `Notifier`, and why is that allowed?
 
+**If you get stuck:** sentinel errors, `%w` and `errors.Join` belong to unit 5; its section 1, Error
+handling, has the shapes, and you can read it now. Validate the recipient before anything is written to
+`Out`, so a rejected message leaves no trace. In `MultiNotifier`, collect the errors as you go and join them
+once at the end; `errors.Join` returns nil when every error it gets is nil.
+
 ### d5-rot13: implement io.Reader and io.Writer
 
 Folder: `04-methods-interfaces/d5-rot13/`
@@ -156,6 +188,11 @@ Uryyb, Jbeyq!
 
 **Explain:** `Read` may return `n > 0` and an error at the same time. How does your `Read` handle that?
 
+**If you get stuck:** the `io.Reader` contract is under the table of common interfaces in section 3 of the
+notes; read it twice before you write `Read`, because your `Read` must keep it for whatever the inner reader
+returns. After a `Read`, only the first `n` bytes of `p` hold new data. The counting writer is the
+`countingWriter` decorator from section 2 with a named field instead of an embedded one.
+
 ### d6-describe: walk decoded JSON with a type switch
 
 Folder: `04-methods-interfaces/d6-describe/`
@@ -176,6 +213,11 @@ $ echo '{"name":"Ada","age":36,"langs":["go","python"],"admin":false,"manager":n
 - [ ] Map keys are sorted.
 
 **Explain:** In `case []any:` the variable has type `[]any`, but in `case int, float64:` it has type `any`. Why?
+
+**If you get stuck:** start from `describe` in section 3 of the notes, Type switches, and add one case at a
+time, each with a test. Decoding into `any` turns every JSON number into a `float64`, so a `case int:` never
+matches decoded input. For arrays and objects, call `describe` on each element; sorted keys are
+`slices.Sorted(maps.Keys(m))`, from unit 2's section 1.
 
 ### lab4-payments: Methods and Interfaces (GO7 Lab 4)
 
@@ -246,6 +288,12 @@ voucher GIFT50         used
 **Explain:** `Refund` asks `m.(Refunder)` at run time instead of putting `Refund` in `Method`. What does
 that buy you, and which standard-library interfaces work the same way?
 
+**If you get stuck:** build it in layers, with tests at each: `Money.String` first (try a negative amount
+early, because `%` and `/` keep the sign), then one payment type, then `Checkout.Pay`, then `Refund`. A
+failed charge must change nothing, so check every condition before you touch a balance. The refund check is
+an assertion to an interface type (section 3 of the notes, Type assertions), and `History` is promoted
+through embedding (section 2).
+
 ### ex5-shapes: Shapes
 
 Folder: `04-methods-interfaces/ex5-shapes/`
@@ -272,6 +320,11 @@ might look like this:
 - [ ] Compile-time interface checks for every type.
 
 **Explain:** Why does only `*Polygon`, and not `Polygon`, implement `Shape`, while both `Rect` and `*Rect` do?
+
+**If you get stuck:** the receivers you choose decide which shapes go into the `[]Shape` as values and which
+as pointers; the compile-time checks will tell you at once if you mix them up (section 1 of the notes,
+Method sets). Test the shoelace area on a shape you can check by hand, such as a 3-4-5 right triangle with
+area 6, before you build the rest. Sorting by area is `slices.SortFunc` with `cmp.Compare`.
 
 ### hw2-reminders: Designing with Interfaces (GO7 HW 2)
 
@@ -331,3 +384,8 @@ sent 0 of 0 due reminders
 
 **Explain:** Where did you declare `Store`, and why there rather than in `filestore.go`? What would break
 if `Service` took a `*FileStore` instead?
+
+**If you get stuck:** the `Greeter` example in section 4 of the notes is this homework at small size: a
+`ClockFunc` adapter, dependencies passed to the constructor, and a test that injects fakes. Write the fakes
+and the `Service` tests before `FileStore`, which is a separate and smaller job. In `SendDue`, the two
+usual bugs are marking a reminder sent before the send has succeeded and stopping at the first failure.

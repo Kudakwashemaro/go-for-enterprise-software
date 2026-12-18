@@ -5,9 +5,18 @@
 Every task in this unit is concurrent, so every "Done when" includes `go test -race` on the task folder.
 Run the race detector with enough goroutines (at least 50) that a race would actually happen.
 
+A passing run tells you little here. Racy code usually prints the right answer, and a deadlock may need
+one particular timing to appear. So run each task's tests with `-race -count=5`, and add `-timeout 30s`
+so a hang fails quickly with a goroutine list instead of sitting there for the default ten minutes. Do
+the drills in order before Exercise 7 and Project 2, because each drill practises one tool the project
+combines. A score under 7 comes with a short "Fix next" list: fix those points, save, and the task is
+marked again.
+
 ## 1. Predict → `answers.md`
 
-Write `08-concurrency-2/answers.md`: your prediction first, then what happened.
+Each item turns on one guarantee from the notes: what a mutex, `Once`, an atomic or `errgroup`
+promises. A wrong guess here costs nothing; in a real program the same misunderstanding is a bug that
+shows up only under load. Write `08-concurrency-2/answers.md`: your prediction first, then what happened.
 
 - **P1.**
   ```go
@@ -29,7 +38,9 @@ Write `08-concurrency-2/answers.md`: your prediction first, then what happened.
 
 ## 2. Break it → `_break/<name>/main.go`
 
-Paste the exact message for each into `answers.md`.
+Every one of these compiles. The mistakes show up only at run time or under `go vet`, which is why it
+pays to have seen each message once, when you know exactly what caused it. Paste the exact message for
+each into `answers.md`.
 
 | Name | Make this happen |
 |------|------------------|
@@ -65,6 +76,11 @@ t=0.75s job 4 start
 
 **Explain** (comment at the top of main.go): Which part limits concurrency and which limits the rate? Could one channel do both jobs?
 
+**If you get stuck:** section 1 of the notes covers both limits (the worker pool, and Rate limiting),
+and section 4 shows the semaphore. Build each limit on its own first and check it, then combine them in
+one loop. For the test, section 1's Testing time-based code shows the shape. Create the ticker inside the
+`synctest.Test` function, because a ticker made outside the bubble doesn't follow its fake clock.
+
 ### d2-hit-counter: a counter safe for concurrent use
 
 Folder: `08-concurrency-2/d2-hit-counter/`
@@ -96,6 +112,11 @@ total 10000
 - [ ] A test with 50 goroutines × 1000 `Inc` calls over 5 pages checks every count exactly. `go test -race` is clean, and `go vet` is clean.
 
 **Explain:** Why must `Snapshot` return a copy and not the map itself, even though the caller only reads it?
+
+**If you get stuck:** the read-mostly `Cache` in section 2 of the notes has the shape: an `RWMutex`
+above the map it guards, and an atomic beside it. Making the map on first use is a write, so it belongs
+under the write lock in `Inc`; two goroutines checking for `nil` without it would race. In `Top`, copy
+what you need under the read lock and sort after unlocking, so writers don't wait for the sort.
 
 ### d3-race-hunt: fix a racy server (MH-29)
 
@@ -156,6 +177,12 @@ func main() {
 
 **Explain:** Each HTTP request runs in its own goroutine. Why did the original server "work" when you tried it with `curl` by hand?
 
+**If you get stuck:** write the test before you change any code, so you see the race first. Section 3 of
+the notes shows how to read the report: find the lines in your own files. One trap in the test:
+`r.PathValue` is filled in only when a `ServeMux` routes the request, so a handler you call directly
+sees an empty item. Set it with `req.SetPathValue`, or, once step 2 gives you `newServer()`, send the
+request through its mux. For the fix, the mutex habits in section 2 apply.
+
 ### d4-bank-transfer: lock ordering under load
 
 Folder: `08-concurrency-2/d4-bank-transfer/` (package `bank` in `bank/`, the demo in `main.go`)
@@ -173,6 +200,12 @@ money, then write the tests that would catch the bugs.
 - [ ] A second version of `Transfer` in the test file (`transferNaive`, which locks `from` then `to`) is shown to deadlock. Run it under a `context` with a 1-second timeout in a goroutine and assert that it timed out. Leave that test behind `testing.Short()` so `go test -short` skips it.
 
 **Explain:** Why does locking the lower ID first make a deadlock impossible, while "lock `from`, then `to`" deadlocks?
+
+**If you get stuck:** section 2 of the notes explains the `…Locked` helper, and section 3 shows the
+lock-order deadlock this task guards against. Check for the same account before you lock anything:
+`from` and `to` would then be one mutex, and locking it twice deadlocks. The naive version deadlocks only
+when two opposite transfers overlap, so it needs many goroutines in both directions; with only a few it
+may finish by luck.
 
 ### d5-errgroup: fetch sizes, fail fast
 
@@ -194,6 +227,11 @@ func Sizes(ctx context.Context, client *http.Client, urls []string, limit int) (
 
 **Explain:** `g.Wait()` returns only one error even if three tasks failed. Why is that usually what you want, and how would you collect all of them if you needed to?
 
+**If you get stuck:** section 4 of the notes runs the same shape with a fake `fetch`. The usual trap is
+the wrong context: the tasks must use the `ctx` that `errgroup.WithContext` returns, not the one `Sizes`
+received, or the first failure cancels nothing. Close every response body, and in the test's slow
+handler watch `r.Context().Done()` to see the cancel arrive.
+
 ### ex7-workers: Worker Pool
 
 Folder: `08-concurrency-2/ex7-workers/`
@@ -212,6 +250,11 @@ Count the primes below N with a pool of W workers:
 - [ ] `go test -race` and `go run -race . -n 200000 -job 20000` are both clean.
 
 **Explain:** The pool wasn't 4× faster on 4 cores. Give two reasons from your own timings.
+
+**If you get stuck:** the worker pool at the start of section 1 of the notes, with its four rules, is the
+whole design: `runPool` is that program with primes instead of hashes. Write `countPrimes` first and test
+it on its own, because it's the reference the pool is checked against. Results arrive in any order, so
+key them by job before printing.
 
 ### p2-crawler-pipeline: Concurrent Crawler and Log Pipeline (GO7 Project 2)
 
@@ -275,6 +318,12 @@ pages: 4, errors: 1
 - [ ] An `HTTPFetcher` (with `*http.Client` inside) extracts `href="…"` links with a regexp and resolves them with `url.Parse` and `ResolveReference`. It's tested with `httptest.Server`.
 - [ ] `go test -race ./08-concurrency-2/p2-crawler-pipeline/crawl/...` is clean.
 
+**If you get stuck:** a crawler is harder than Exercise 7 because its jobs create more jobs, so there's
+no single moment when a feeder knows it can close `jobs`. Breadth-first order offers a way round that:
+fetch every URL at one depth with a limit (`errgroup`'s `SetLimit` or a semaphore, section 4 of the
+notes), wait for that level, then build the next level from the links found. Keep the visited set where
+only one goroutine touches it, and it needs no lock.
+
 #### Stage 2: the log pipeline
 
 Input lines look like `2026-12-01T10:00:00Z GET /api/users 200 120ms`. Build a pipeline of stages
@@ -317,6 +366,12 @@ element `ceil(q × n) − 1`. Durations print with `time.Duration`'s `String`. H
 - [ ] Cancelling the context halfway through a big input stops every stage: `Run` returns `context.Canceled` and no goroutines are left.
 - [ ] Only the aggregate stage touches the result maps, and there are no mutexes in the pipeline. `go test -race` is clean.
 
+**If you get stuck:** this is the pipeline from [unit 7's section on channels in detail](../07-concurrency-1/NOTES.md#5-channels-in-detail-and-concurrency-patterns),
+run by an `errgroup` (section 4 here). Every channel still has one closer: the parse workers share one
+output channel, so it closes after all of them have returned, never from inside a worker. Write the
+single-goroutine version first; it's the reference your pipeline test compares against, and it makes
+the percentile rule concrete before concurrency gets involved.
+
 #### Stage 3: hardening
 
 **Done when:**
@@ -326,3 +381,10 @@ element `ceil(q × n) − 1`. Durations print with `time.Duration`'s `String`. H
 - [ ] `go vet`, `staticcheck` and `go test -race ./08-concurrency-2/p2-crawler-pipeline/...` are all clean.
 
 **Explain** (in `RESULTS.md`): The parse stage scales with workers, but the read and aggregate stages are single goroutines. Which one limits your pipeline, and how did you tell?
+
+**If you get stuck:** the per-host limiter map is the mutex-guarded map from section 2 of the notes:
+find or create the limiter under the lock, then call `Wait` after unlocking, because `Wait` can block for
+a long time. Exit status 130 is the shell's convention for a program stopped by Ctrl-C (128 plus
+signal 2). Once `signal.NotifyContext` has taken over the signal, Go no longer exits for you, so `main`
+has to print what it has and call `os.Exit(130)` itself. For the benchmark, one `b.Run` per worker count
+gives the sub-benchmarks, and unit 10 covers reading the numbers.

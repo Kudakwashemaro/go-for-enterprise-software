@@ -4,9 +4,18 @@
 
 Run every command from the workbook root (the folder with `go.mod`). Sample input files go in `playground/`.
 
+Take this page in order. Predict and Break it come first, because most drills turn on a
+rule you'll have tested there in one line. The drills d1 to d9 each practise one or two ideas from the
+notes; Lab 1 and the two exercises combine them, so leave those until the drills feel routine. Before
+you save a task, run `gofmt -l`, `go vet` and `staticcheck` on its folder, and where the task gives a
+sample output, save yours to a file and `diff` the two. A score under 7 comes with a short "Fix next"
+list: work through it, save again, and the task is marked again.
+
 ## 1. Predict → `answers.md`
 
-Write `01-basics/answers.md`. For each item, give your prediction first, then what actually happened.
+Writing your guess down before you run each item is what makes this work: a wrong guess points at the
+exact rule to reread while the program is still one line long. Write `01-basics/answers.md`. For each
+item, give your prediction first, then what actually happened.
 
 - **P1.** `fmt.Printf("%5.1f|%-5d|%05d\n", 3.14159, 42, 42)`. Show the spaces.
 - **P2.** `fmt.Printf("%q %v %T\n", "hi", 'A', 'A')`. Why is the second value a number?
@@ -57,7 +66,8 @@ Write `01-basics/answers.md`. For each item, give your prediction first, then wh
 
 ## 2. Break it → `_break/<name>/main.go`
 
-Make each error happen, then paste the exact message from `go build` (or `go vet`, or the run, where the table says so) into `answers.md` under "Break it".
+You'll meet each of these errors by accident sooner or later. Once you've caused it on purpose, you'll
+know the cause the moment you see the message. Make each error happen, then paste the exact message from `go build` (or `go vet`, or the run, where the table says so) into `answers.md` under "Break it".
 
 | Name | Make this happen |
 |------|------------------|
@@ -112,6 +122,11 @@ skipped 1 line with an unknown level
 
 **Explain** (comment at the top of main.go): Why does `Warn > Info` work, and what happens to saved numeric levels if someone adds a new level between `Debug` and `Info`?
 
+**If you get stuck:** the `iota` block is in section 1 of the notes, Constants and iota, and both helper
+functions are a `switch` (section 3). The common trap is comparing level names as strings:
+alphabetically `ERROR` sorts before `WARN`, so a string filter would drop the errors. Turn text into a
+`Level` as soon as you read it, and compare only `Level` values from then on.
+
 ### d2-permissions: Unix permission bits
 
 Folder: `01-basics/d2-permissions/`
@@ -135,6 +150,11 @@ $ go run ./01-basics/d2-permissions 754
 
 **Explain:** What does `&^` do, and why is `p&Write != 0` the test for one flag?
 
+**If you get stuck:** section 1 builds a `Perm` type the same way, and Operators covers `|`, `&` and
+`&^`. This task numbers the flags in the opposite order to the notes, so here `Exec` gets 1. Each digit
+of the mode is one `Perm`, so a small function that turns one `Perm` into three characters does most of
+the work; check that a digit is between `'0'` and `'7'` before you convert it.
+
 ### d3-temperature: types that don't mix
 
 Folder: `01-basics/d3-temperature/`
@@ -156,6 +176,11 @@ temperature: -500.00°C is below absolute zero          (standard error, status 
 - [ ] Bad input prints to standard error and exits with status 2.
 
 **Explain:** `Celsius` and `Fahrenheit` both have underlying type `float64`. Why does `c + f` not compile, and why is that a good thing?
+
+**If you get stuck:** section 1's Defined types, assignability and conversions shows `Celsius` and
+`CToF`. Convert the input to one unit first and derive the other two from it, so you write a few small
+conversion functions rather than one for every pair. Normalise the unit's case once, before the
+`switch` that picks it.
 
 ### d4-money: money in cents
 
@@ -180,6 +205,10 @@ total:     79.32
 
 **Explain:** Why is `float64` a poor type for money, and what happens to the VAT if you leave out the `+ 50`?
 
+**If you get stuck:** parse a price as text, never through `ParseFloat`: split it at the `.` with
+`strings.Cut` (section 2) and turn the two parts into integers separately. Watch `12.3`, where one digit
+after the point means 30 cents, not 3. Section 1's Operators says why the money stays in `int64`.
+
 ### d5-text-stats: bytes, runes and letters
 
 Folder: `01-basics/d5-text-stats/`
@@ -201,6 +230,11 @@ reversed: 24 界世 ,olléH
 - [ ] With no arguments it prints a usage line and exits with status 2.
 
 **Explain:** Why does reversing the string byte by byte break `é` and `世`?
+
+**If you get stuck:** section 2 has every function you need, from `utf8.RuneCountInString` to the
+`unicode.Is…` family and the `[]rune` round trip. Walk the text with `range` so you get runes, not
+bytes; each rune falls into exactly one category, so a `switch` with no expression fits. `len` gives
+the first number in the sample, not the second.
 
 ### d6-calendar: print a month
 
@@ -225,6 +259,11 @@ Su Mo Tu We Th Fr Sa
 - [ ] The weekday comes from `time.Date(...).Weekday()`, and the number of days isn't hard-coded per month.
 
 **Explain:** How did you put day 1 under the right weekday, and how did you find the number of days in the month?
+
+**If you get stuck:** let the `time` package do the calendar work (`go doc time.Date` is worth reading
+in full), and keep your own code to the layout, with the Printf widths from section 4. Every day takes
+the same width. The trap is trailing spaces: the last day of each week, and of the month, must end its
+line, so decide where the separator between days goes before you write the loop.
 
 ### d7-shadow-bug: fix a real bug
 
@@ -268,6 +307,11 @@ func main() {
 
 **Explain:** Why did the original print `total: 3` and no error?
 
+**If you get stuck:** this is the bug from section 3's Blocks, scope and the shadowing bug, inside a
+loop this time. Put the cursor on each `err` in VS Code: gopls highlights every use of the same
+variable, which shows you which `err` the `return` reads. The Done-when rules out a new name, so the
+fix is in how the loop declares its variables.
+
 ### d8-receipt: a shop receipt
 
 Folder: `01-basics/d8-receipt/`
@@ -293,6 +337,11 @@ TOTAL                                  18.24
 **Explain:** What do `%-20s` and `%9.2f` each do, and what does `Printf` print if an argument doesn't match its verb?
 
 (The prices are `float64` here so you can practise the float verbs. `d4-money` shows why real money code uses integer cents.)
+
+**If you get stuck:** section 4's verb table and the paragraph under it explain widths, `-` and
+precision. Count each column's width in the sample, from the start of one column to the start of the
+next, and give the header and the item lines the same widths. If one column is off by one, put the two
+format strings one above the other and compare them.
 
 ### d9-wc: count lines and words in files
 
@@ -329,6 +378,11 @@ wc: open nope.txt: no such file or directory          (standard error)
 - [ ] `in.Err()` is checked, and empty input (`< /dev/null`) prints zeros.
 
 **Explain:** What does `Scan()` return when the input ends, and what does checking `in.Err()` catch that the loop can't?
+
+**If you get stuck:** section 4's Files fragment has the shape: open, check, defer the close, scan,
+check `Err`. Write `count` first and try it on standard input; after that, a small per-file function
+opens the file, defers the close and calls `count`. When an open fails, report it, remember that it
+happened and carry on; choose the exit status at the end, after the total.
 
 ### lab1-checkdigits: Types, Strings and Control (GO7 Lab 1)
 
@@ -395,6 +449,12 @@ LINE  KIND    CODE                     RESULT
 
 **Explain:** What does `int(r - '0')` compute for the rune `'7'`, and why would using byte positions (`code[i]`) give the wrong position in the error message if a code contained `é`?
 
+**If you get stuck:** build one algorithm at a time and test it on its valid sample lines before you
+add the next; the Wikipedia Luhn example in the Done-when is a good first case. Clean each code before
+you compute (drop spaces and hyphens, check every character, allow `X` only at the end of an ISBN-10),
+so the check-digit functions only ever see digits. Rune arithmetic and `range` over a string are in
+section 2 of the notes, and the `Kind` type is the `iota` enum from section 1.
+
 ### ex1-grades: Grades
 
 Folder: `01-basics/ex1-grades/`
@@ -427,6 +487,12 @@ Alan Turing 91
 
 **Explain:** Why must the total be converted to `float64` *before* dividing, and what would `float64(total / count)` print for the class list above?
 
+**If you get stuck:** a name can contain spaces, so the mark is the last word and the name is
+everything before it; the `strings` functions in section 2 get you there. Both files are
+`package main` in one folder, so run it with `go run ./01-basics/ex1-grades`: naming one file fails
+with `undefined` (unit 0). For the tie rule, ask whether the comparisons that update the highest and
+lowest marks should be strict (`>`, `<`) or not.
+
 ### ex2-units: Units
 
 Folder: `01-basics/ex2-units/`
@@ -442,3 +508,9 @@ fixed-size variables begin. The `String()` method is a preview of unit 4: write 
 - [ ] It shows an untyped constant larger than `int64` giving an exact result, next to the same powers of 1024 in an `int64` variable wrapping around.
 
 **Explain:** Why does `ZB` compile as a constant but print `0` when you compute it step by step in an `int64` variable, and why must `String()` not format its receiver with `%v`?
+
+**If you get stuck:** section 1's Constants and iota has a `KB`, `MB`, `GB` block built the same way;
+this one starts from `iota + 1`, so it needs no `_` line. The demonstration draws on two parts of
+section 1, Constants and iota and Operators, so reread both before you write it. In `String()`, a
+`switch` that tests the largest unit first picks the unit, and `go doc time.Duration` lists the methods
+the duration table needs.

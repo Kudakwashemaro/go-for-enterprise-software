@@ -9,6 +9,30 @@
 | **Spec** | Method declarations; Method sets; Selectors; Method values; Method expressions; Struct types (embedded fields); Interface types; Type assertions; Type switches |
 | **Practice** | [README.md](README.md): 6 drills, Lab 4, Exercise 5, HW 2 |
 
+## Before you start
+
+This unit builds on two earlier ones. Methods hang off the structs and pointers of
+[unit 2's section on structs](../02-composite-data/NOTES.md#3-structs-struct-tags-and-json) and
+[unit 2's section on pointers](../02-composite-data/NOTES.md#4-value-vs-reference-semantics-pointers-and-nil).
+Adapters such as `ClockFunc` in section 4 are function types with a method, so keep
+[unit 3's section on closures and higher-order functions](../03-functions/NOTES.md#2-closures-and-higher-order-functions)
+in mind.
+
+The hardest part is receivers and method sets: when `T` has a method and when only `*T` does, and why the
+compiler then says a type "does not implement" an interface. If you come from Java, Python or C#, the
+other hard part is unlearning: embedding looks like inheritance and isn't. Both are worth the effort.
+Interfaces are how Go code is put together and tested, and every later unit uses them: `error` in unit 5,
+fakes in unit 6, `http.Handler` in unit 11.
+
+A good way through:
+
+1. Watch the ★ videos, with the SOLID talk last.
+2. Read the notes with `playground/` open. Type each program, then switch a receiver from value to pointer,
+   or back, and read what the compiler says.
+3. Answer Check yourself without looking.
+4. Then the [practice](README.md): Predict and Break it, the drills in order, Lab 4 and Exercise 5, and
+   HW 2 last.
+
 ## Watch
 
 | | Video | Who | Length |
@@ -31,6 +55,10 @@
 - [Dave Cheney: SOLID Go Design](https://dave.cheney.net/2016/08/20/solid-go-design): the talk above as an essay.
 
 ## 1. Go does OOP: methods and interfaces
+
+Methods let a type carry its own behaviour, and interfaces let code ask for a behaviour without caring
+which type provides it. Together they do the work classes and inheritance do elsewhere, so everything else
+in this unit rests on this section.
 
 Go has objects without classes. You declare a type, then attach **methods** to it anywhere in the same
 package. A method is a function with a *receiver* written before its name:
@@ -69,9 +97,12 @@ Output:
   types, func types. You can't add methods to `int` or to another package's type: `cannot define new
   methods on non-local type int`. Define your own type from it, or embed it.
 - The receiver is an ordinary named parameter (one or two letters by convention). There is no `this`,
-  no static methods (use a package function) and no overloading.
+  no static methods (use a package function) and no overloading. Resist naming the receiver `this` or
+  `self`: staticcheck flags it (ST1006), and the marker runs staticcheck.
 - **Value receiver** = the method gets a copy. **Pointer receiver** = it gets the original. `IncWrong`
-  compiles and silently does nothing, and neither the compiler nor vet warns you.
+  compiles and silently does nothing, and neither the compiler nor vet warns you. staticcheck catches this
+  simple case (`ineffective assignment to field Counter.n`), but not a method that also reads the field
+  afterwards. When a method seems to do nothing, check its receiver first.
 
 **Choosing a receiver**. Ask in this order:
 
@@ -83,11 +114,15 @@ Output:
 | Is it a small value that acts like a number (`Point`, `Celsius`, `time.Time`)? | value |
 | Does any other method of the type need a pointer? | pointer for **all** of them, for one consistent method set |
 
+Most of the time the first and last rows decide it. If you're still unsure, Go's Code Review Comments ends
+its advice on receivers with "when in doubt, use a pointer receiver".
+
 **Addressability**. `c.Inc()` on a `Counter` variable works because the compiler
 rewrites it to `(&c).Inc()`, but only when `c` is *addressable*: a variable, a slice element, or a field of
 an addressable struct. A map element (`m["a"].Inc()`) or a function result (`newCounter().Inc()`) isn't
-addressable, so you get `cannot call pointer method Inc on Counter`. Fix it by storing pointers
-(`map[string]*Counter`) or by copying out, calling, and storing back.
+addressable, so you get `cannot call pointer method Inc on Counter`. A map moves its entries as it grows,
+so Go never lets you hold the address of one, and a function result is a temporary with no variable behind
+it. Fix it by storing pointers (`map[string]*Counter`) or by copying out, calling, and storing back.
 
 **Method sets** decide which interfaces a type implements:
 
@@ -99,7 +134,8 @@ addressable, so you get `cannot call pointer method Inc on Counter`. Fix it by s
 | struct embedding `*T` | `S` and `*S` both get all of `T`'s methods |
 
 So `Counter`'s method set is `{IncWrong}`, while `*Counter`'s is `{IncWrong, Inc}`. The call `c.Inc()`
-compiled only because `c` is addressable, not because `Counter` "has" `Inc`.
+compiled only because `c` is addressable, not because `Counter` "has" `Inc`. This table is behind most of
+the compile errors in this unit, so come back to it whenever a message mentions a pointer receiver.
 
 **Method values and method expressions**. `p.String` without parentheses is a
 function value with the receiver already bound. A value receiver is copied *at that moment*, and a
@@ -137,15 +173,19 @@ Output:
 (1,3)
 ```
 
-Method values are how you pass "this object's method" as a callback: `http.HandleFunc("/", srv.handleHome)`.
+Method values are how you pass "this object's method" as a callback, anywhere unit 3 passed a function:
+`http.HandleFunc("/", srv.handleHome)`.
 
-**Constructors**. Go has none. It has two habits instead. First, make the zero value
-useful: `var b strings.Builder` and `var mu sync.Mutex` work at once. Second, when a value needs
+**Constructors**. Go has none. A zero value that works needs no setup, and an ordinary function can
+return an error alongside the value it builds, so Go programmers use two habits instead. First, make the
+zero value useful: `var b strings.Builder` and `var mu sync.Mutex` work at once. Second, when a value needs
 checking, write `NewX(...) (*X, error)` and keep the fields unexported so other packages must go
 through it. Use a config struct instead of a long parameter list: `NewServer(Config{Port: 8080})`.
 
 **Interfaces, first look**. An interface lists methods. Any type whose method set
-contains them *implements* it, with no `implements` keyword:
+contains them *implements* it, with no `implements` keyword. Because the type never names the interface,
+a type written years ago can satisfy an interface you declare today, and section 4 builds on that. Here is
+one interface and a type that implements it:
 
 ```go
 type Shape interface { // fragment
@@ -170,6 +210,10 @@ reported at the type, `*Tri does not implement Shape (missing method Perimeter)`
 distant caller.
 
 ## 2. Composition and embedding
+
+Real codebases have types that share pieces: timestamps on every record, a logger in every service. Go
+shares them by putting one struct inside another rather than by inheritance, and this section shows what
+that gives you and what it doesn't.
 
 A struct field with a type but no name is **embedded**. Its fields and methods are *promoted*: if
 `d.Animal.Name` is legal, so is `d.Name`. The field's own name is the type's name
@@ -221,7 +265,8 @@ Polly, 2 legs, flies | Polly, 2 legs
   value as its receiver and never calls back into the outer type. Here `Derived.Hello()` prints
   `Hello from Base`, even though `Derived` declares its own `Name`. There are no virtual methods and no
   `super`, and a `Derived` is not a `Base`: you pass `d.Base`, not `d`. When you need "different types,
-  same behaviour", use an interface.
+  same behaviour", use an interface. Readers from Java or Python trip on this rule more than any other,
+  because the code looks like a subclass. Read embedding as "has a", never "is a".
 - **Go 1.27: literal keys may name promoted fields**. `Dog{Name: "Rex"}` above used to
   need `Dog{Animal: Animal{Name: "Rex"}}`. There are two limits, both compile errors:
 
@@ -270,10 +315,17 @@ hello, embedding
 bytes written: 27
 ```
 
+Set the embedded field when you build the value. Left out, it stays a nil interface, and the first call
+through it panics with `invalid memory address or nil pointer dereference`.
+
 **Embedding interfaces in interfaces** combines method lists: `type ReadWriter interface { Reader;
 Writer }`. A value of the bigger interface can be assigned to the smaller one with no conversion.
 
 ## 3. Interfaces in detail
+
+Section 1 showed what an interface is for. This section shows what an interface value holds, and once you
+can picture that, nearly every surprising interface bug makes sense, including an error that isn't nil
+when it looks nil.
 
 **An interface value is a pair**: a *dynamic type* and a *dynamic value*. It is `nil` only when both are
 unset.
@@ -324,8 +376,9 @@ main.Rect     {3 4}  nil=false
   receiver, store `*T` in interfaces.
 
 **Type assertions** get the concrete value back. `x.(T)` panics if it's wrong, and
-`v, ok := x.(T)` never panics. Asserting to an *interface* type asks "does the dynamic type have these
-methods?":
+`v, ok := x.(T)` never panics. Use the single-value form only where a wrong type would be a bug in your own
+program; for anything that came from input, use comma-ok. Asserting to an *interface* type asks "does the
+dynamic type have these methods?":
 
 ```go
 package main
@@ -406,7 +459,8 @@ other: float64
 In a one-type case `v` has that type. In a multi-type case or `default` it keeps the guard's type
 (`any`). Cases are tried in order, and `fallthrough` isn't allowed.
 
-**The interfaces you'll meet everywhere**:
+**The interfaces you'll meet everywhere**. You'll implement most of these yourself before the course ends,
+and knowing their exact method signatures saves a trip to the docs:
 
 | Interface | Method | Used by |
 |-----------|--------|---------|
@@ -421,7 +475,8 @@ Trap: a `String` method on a *pointer* receiver is ignored when you print a *val
 `Read` fills as much of `p` as it can, may return `n > 0` *and* an error together, and signals the end with
 `io.EOF`.
 
-**The nil-pointer-in-an-interface trap**. An interface holding a nil pointer has a dynamic
+**The nil-pointer-in-an-interface trap**. Almost every Go programmer meets this one once, usually as an
+`if err != nil` that fires when nothing failed. An interface holding a nil pointer has a dynamic
 type, so it is *not* nil:
 
 ```go
@@ -442,10 +497,15 @@ locals as `var err error`.
 
 ## 4. Designing with interfaces: DI, mocking and SOLID
 
+Sections 1 to 3 cover how interfaces work. This one is about where to put them, so that each part of a
+program can be tested on its own, with no real database, clock or network behind it.
+
 **Accept interfaces, return structs.** In Go the *consumer* declares the small interface it needs, next
 to the code that uses it. Producers return concrete types, so they don't need to know who will use them.
 Interfaces are satisfied implicitly, which makes this free. One or two methods is normal, and the
-bigger the interface, the weaker the abstraction (a Go proverb).
+bigger the interface, the weaker the abstraction (a Go proverb). Coming from Java, where the interface is
+written first and each class declares `implements`, this feels backwards at first. It works because Go
+never asks the producer to name the interface.
 
 **Dependency injection** means passing dependencies in, usually to a constructor, instead of reaching
 for globals such as `time.Now`, `os.Stdout` or a package-level DB handle:
@@ -489,7 +549,9 @@ func main() {
 }
 ```
 
-The test injects a fixed clock and a buffer. There is no mocking library, and the result is exact:
+The test injects a fixed clock and a buffer. There is no mocking library, and the result is exact. Whenever
+a test of yours passes only at certain times of day, or needs `time.Sleep`, look for a dependency to inject
+like this:
 
 ```go
 func TestGreetAfternoon(t *testing.T) { // fragment: main_test.go
@@ -514,7 +576,8 @@ such as an in-memory store backed by a map. A *spy* records calls so a test can 
 fakes and spies: interfaces are small, so they take a few lines. Test **behaviour**, meaning outputs and
 state, rather than call counts, wherever you can.
 
-**SOLID, the Go way** (Cheney):
+**SOLID, the Go way** (Cheney). You don't need to memorise the table. HW 2 asks you to find each letter in
+your own code, and that is where the principles start to mean something:
 
 | Principle | In Go |
 |-----------|-------|
@@ -526,7 +589,8 @@ state, rather than call counts, wherever you can.
 
 Warnings: don't define an interface before you have two implementations or a test that needs one.
 Don't return interfaces from constructors "for flexibility". And don't put an interface next to its only
-implementation "for mocking": put it with the consumer.
+implementation "for mocking": put it with the consumer. Each of these adds a layer a reader has to see
+through, and an interface the consumer declares when a test needs it does the same job.
 
 ## Key points
 
@@ -540,6 +604,23 @@ implementation "for mocking": put it with the consumer.
 - `v, ok := x.(T)` for anything that depends on input; a type switch when there are several types.
 - Consumers own small interfaces; constructors take dependencies; tests use fakes, not frameworks.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `Square does not implement Shape (method Area has pointer receiver)` | Only `*Square` has `Area`, so the value can't go into the interface. Store a pointer. | Section 3, Pointer receivers and interfaces; section 1, Method sets |
+| `*Tri does not implement Shape (missing method Perimeter)` | The method is absent or spelled differently; case counts. The `have` and `want` lines under the message show the difference. | Section 1, Interfaces, first look |
+| `cannot call pointer method Grow on Rect` | You called a pointer method on something Go can't take the address of, such as a map element or a function result. | Section 1, Addressability |
+| A method runs but its change is gone afterwards | It has a value receiver, so it changed a copy. | Section 1, Choosing a receiver |
+| `fmt` prints `{Tariro 150}` and ignores your `String` method | `String` has a pointer receiver and you printed a value. | Section 3, the trap under the interfaces table |
+| `if err != nil` fires although nothing failed, and the error prints as `<nil>` | A nil pointer was returned through an `error` result, so the interface isn't nil. Return a literal `nil`. | Section 3, The nil-pointer-in-an-interface trap |
+| `panic: interface conversion: interface {} is string, not int` | A single-value type assertion met a different type. Use `v, ok := x.(int)` when the value comes from input. | Section 3, Type assertions |
+| `panic: runtime error: invalid memory address or nil pointer dereference` inside a wrapper type | An embedded interface field was never set, so the promoted call goes through nil. | Section 2, Embedding an interface in a struct |
+
+Still stuck? Reread the section the table points to, then the matching reading above; Go 101's article on
+interfaces goes deeper on dynamic types. In the VS Code panel, `/hint` followed by the task name gives you
+one hint at a time, never the answer.
+
 ## Check yourself
 
 1. `type Rect struct{ W, H float64 }` has `Area()` with a value receiver and `Grow(f)` with a pointer receiver. Which of `Rect` and `*Rect` implements `interface{ Area() float64; Grow(float64) }`?
@@ -550,10 +631,10 @@ implementation "for mocking": put it with the consumer.
 
 <details><summary>Answers</summary>
 
-1. Only `*Rect`. `Grow` is in `*Rect`'s method set, not `Rect`'s.
-2. Map elements aren't addressable, so the compiler can't take `&m["a"]`. Store `*Rect` in the map, or copy out, call `Grow`, and store back.
-3. `Base.Name`. A promoted method runs with the embedded `Base` as its receiver, which knows nothing about `Derived`. There are no virtual methods.
-4. It reports a failure. The interface holds `(*MyErr, nil)`, which isn't a nil interface. Return a literal `nil`.
-5. Inject a `Clock` (a one-method interface, or a `func() time.Time`) through the constructor. Declare the interface in the service's own package, next to the code that uses it.
+1. Only `*Rect`. `Grow` is in `*Rect`'s method set, not `Rect`'s. (Section 1, Method sets.)
+2. Map elements aren't addressable, so the compiler can't take `&m["a"]`. Store `*Rect` in the map, or copy out, call `Grow`, and store back. (Section 1, Addressability.)
+3. `Base.Name`. A promoted method runs with the embedded `Base` as its receiver, which knows nothing about `Derived`. There are no virtual methods. (Section 2, Embedding is not inheritance.)
+4. It reports a failure. The interface holds `(*MyErr, nil)`, which isn't a nil interface. Return a literal `nil`. (Section 3, The nil-pointer-in-an-interface trap.)
+5. Inject a `Clock` (a one-method interface, or a `func() time.Time`) through the constructor. Declare the interface in the service's own package, next to the code that uses it. (Section 4, Dependency injection, and Accept interfaces, return structs.)
 
 </details>

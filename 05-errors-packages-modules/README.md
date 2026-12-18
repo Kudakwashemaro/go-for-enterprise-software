@@ -6,7 +6,19 @@ In this workbook the module is `practice`, so a package in `05-errors-packages-m
 is imported as `practice/05-errors-packages-modules/d2-todo/todo`. Run every command from the workbook
 root, except in Lab 5, which is its own pair of modules.
 
+Work through the page in order. The drills each take one idea from the notes: d1 the design of errors,
+d2 the split into packages, d3 initialization order, d4 the `run` pattern. Lab 5 puts all of them into
+one program across two modules, so leave it until the drills pass. It is also the one task you work on
+from inside its own folder: `cd 05-errors-packages-modules/lab5-fx` first, and name both module folders
+in every check, as the lab says. Ex8 is a library that other code imports, so its exported API matters as
+much as its logic. A mark under 7 comes with a short "Fix next" list: work through it, save, and the task
+is marked again.
+
 ## 1. Predict → `answers.md`
+
+Error chains and initialization order are invisible when you read the code, so guessing first and then
+running the snippet is the quickest way to find where your picture of them is wrong. Write each
+prediction in `answers.md` before you run it.
 
 - **P1.**
   ```go
@@ -37,6 +49,10 @@ root, except in Lab 5, which is its own pair of modules.
   ```
 
 ## 2. Break it → `_break/<name>/...`
+
+Package and module errors talk about paths and import rules rather than your logic, so they're much
+quicker to fix once you've seen each one on purpose. Paste each exact message into `answers.md` under
+"Break it".
 
 | Name | Make this happen |
 |------|------------------|
@@ -82,6 +98,11 @@ line 5: "host = other": duplicate key
 
 **Explain** (comment at the top of main.go): Why does `errors.Is(err, ErrEmptyKey)` find the sentinel when `err` is a joined error holding `*ParseError` values?
 
+**If you get stuck:** section 1 of the notes has every piece: the typed error, `errors.Join`, and the
+bullets on what `errors.Is` can see through. Read line by line, keep the line number yourself (a
+`bufio.Scanner` doesn't count lines for you), collect one `*ParseError` per bad line, and join them once
+at the end. Keep each line exactly as it was read: the sample quotes `" = x"` with its leading space.
+
 ### d2-todo: a multi-package command-line tool
 
 Folder: `05-errors-packages-modules/d2-todo/`
@@ -117,6 +138,12 @@ $ go run ./05-errors-packages-modules/d2-todo/cmd/todo -file /tmp/todo.json list
 
 **Explain:** Why put `store` under `internal/`, and what error do you get when another unit's folder tries to import it?
 
+**If you get stuck:** section 2 of the notes covers the package split and `internal/`, and section 3 the
+`run` pattern for `cmd/todo`. Write `todo` and its tests first, with no file handling in it, then `store`,
+then the few lines that wire them together. Watch for one trap: `encoding/json` only sees exported fields
+(unit 2, section 3), so `store` can't save a `todo.List` with private fields as it is. Decide which
+exported methods let `store` get the tasks and the next ID out, and put them back.
+
 ### d3-init-order: watch initialization happen
 
 Folder: `05-errors-packages-modules/d3-init-order/`, with sub-packages `alpha/` and `beta/`.
@@ -130,6 +157,11 @@ and a dependency chain `var x = y * 2; var y = z + 1; var z = say(1)`.
 - [ ] The output shows `alpha` before `beta` before `main`, variables before `init()`, and the `init()` of both of `main`'s files.
 
 **Explain:** List the rules that decided the order you saw.
+
+**If you get stuck:** the rules are in section 2 of the notes, under Package initialization and Program
+initialization. Make every printed line name its package and what is running (`alpha var`, `beta init`),
+so the output reads on its own. If the order of `main`'s two `init()` functions surprises you, rename one
+of the files and run it again.
 
 ### d4-run-pattern: make deferred calls run
 
@@ -168,6 +200,12 @@ Rewrite it as `run(args []string, stdout io.Writer) error` plus a `main` of abou
 - [ ] Tests call `run` with `t.TempDir()` files and a `bytes.Buffer`: success, a missing source (`errors.Is(err, fs.ErrNotExist)`), and a destination in a folder that doesn't exist.
 
 **Explain:** Why doesn't `defer src.Close()` run after `log.Fatal`?
+
+**If you get stuck:** section 3 of the notes, Program execution and os.Exit, shows the shape: each
+`log.Fatal` becomes a `return` with context, and `main` keeps the only `os.Exit`. For the close error, a
+deferred function can set a named result (unit 3's section on `defer`); take care that a `nil` from
+`Close` doesn't overwrite an error the copy already returned. The missing-source test can only pass
+`errors.Is(err, fs.ErrNotExist)` if every layer wrapped with `%w`.
 
 ### lab5-fx: Errors and Packages (GO7 Lab 5)
 
@@ -254,6 +292,12 @@ fx v0.1.0 (go1.27.1)
 **Explain:** `cli` checks `errors.AsType[*rates.UnknownCurrencyError]` but `errors.Is(err, cli.ErrUsage)`.
 Why a typed error in one place and a sentinel in the other?
 
+**If you get stuck:** set up the folders, both `go.mod` files and `go.work` before any logic, and check
+that a stub `main` in `fx` can import `example.com/rates`; section 2 of the notes (Modules, Workspaces)
+walks through this layout. Then build `rates` with its tests on its own, since it knows nothing about a
+command line, then `cli.Run` with its tests, then the few lines of `main`. If a command answers
+`main module (practice) does not contain package`, it ran from the workbook root: `cd` into `lab5-fx/`.
+
 ### ex8-bank: Bank Package
 
 Folder: `05-errors-packages-modules/ex8-bank/` · Import path: `practice/05-errors-packages-modules/ex8-bank/bank`
@@ -288,3 +332,9 @@ global lock order, 1000 concurrent transfers, `go test -race`) comes back in uni
 - [ ] Table-driven tests in `package bank_test` pass with `go test -v`.
 
 **Explain:** Your tests are in `package bank_test`, not `package bank`. What can't they do, and why is that a good thing for a library?
+
+**If you get stuck:** section 2 of the notes (Exported identifiers) explains how unexported fields and a
+constructor protect a value, and section 1 shows a sentinel wrapped with details. Write the exported API
+and the tests in `package bank_test` first, then fill in the bodies. `Transfer` is where "a failed
+transfer changes nothing" bites: ask what state both accounts are in if the second half fails after the
+first half succeeded.

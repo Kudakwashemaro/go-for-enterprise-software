@@ -24,7 +24,7 @@ PDF_NAME = "Go for Enterprise Software [Course Notes].pdf"
 UNIT_DIR_PATTERN = re.compile(r"^(\d\d)-[a-z0-9-]+$")
 LIST_ITEM = re.compile(r"^\s*([-*+]|\d+\.)\s")
 FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})\s*([\w+-]*)\s*$")
-LABEL_HEADS = ("Watch", "Read", "Key points", "Check yourself")
+LABEL_HEADS = ("Before you start", "Watch", "Read", "Key points", "If you get stuck", "Check yourself")
 EXTENSIONS = ["tables", "fenced_code", "codehilite", "toc", "sane_lists", "md_in_html", "attr_list"]
 
 
@@ -81,15 +81,20 @@ def polish(body):
     return body
 
 
-def rewrite_unit_links(body, unit_id, all_units):
-    """Point links between unit files at anchors inside the PDF."""
-    body = body.replace('href="README.md"', f'href="#{unit_id}-practice"')
-    body = body.replace('href="NOTES.md"', f'href="#{unit_id}-notes"')
-    for other in all_units:
-        other_id = "u" + other.name[:2]
-        body = body.replace(f'href="../{other.name}/NOTES.md"', f'href="#{other_id}-notes"')
-        body = body.replace(f'href="../{other.name}/README.md"', f'href="#{other_id}-practice"')
-        body = body.replace(f'href="../{other.name}/"', f'href="#{other_id}-notes"')
+def rewrite_unit_links(body, unit_id, doc, all_units):
+    """Point links between unit files, and to their sections, at anchors inside the PDF.
+
+    Headings get ids prefixed with the unit and document ("u03-notes-2-defer"), so a
+    section link such as "#2-defer" or "../03-functions/NOTES.md#2-defer" gets the same prefix.
+    """
+    body = re.sub(r'href="#([^"]+)"', rf'href="#{unit_id}-{doc}-\1"', body)
+    folders = {"": unit_id} | {f"../{other.name}/": "u" + other.name[:2] for other in all_units}
+    for folder, target in folders.items():
+        for name, part in (("NOTES.md", "notes"), ("README.md", "practice")):
+            body = re.sub(rf'href="{re.escape(folder + name)}#([^"]+)"', rf'href="#{target}-{part}-\1"', body)
+            body = body.replace(f'href="{folder}{name}"', f'href="#{target}-{part}"')
+        if folder:
+            body = body.replace(f'href="{folder}"', f'href="#{target}-notes"')
     return body
 
 
@@ -105,7 +110,12 @@ def split_head(body):
         "outcome_html": outcome.group(0) if outcome else "",
         "table_html": table.group(0) if table else "",
     }
-    return head, rest
+    # Anything else above the first section (an intro paragraph under the table) stays in the body.
+    extra = top
+    for match in (title, outcome, table):
+        if match:
+            extra = extra.replace(match.group(0), "", 1)
+    return head, extra.strip() + rest
 
 
 def task_count(number):
@@ -117,10 +127,10 @@ def unit_section(folder, all_units):
     number, unit_id = int(folder.name[:2]), "u" + folder.name[:2]
     unit = {"number": number, "id": unit_id, "last": int(all_units[-1].name[:2])}
     notes = render((folder / "NOTES.md").read_text(encoding="utf-8"), f"{unit_id}-notes-")
-    head, notes_body = split_head(rewrite_unit_links(notes, unit_id, all_units))
+    head, notes_body = split_head(rewrite_unit_links(notes, unit_id, "notes", all_units))
     head["task_count"] = task_count(number)
     practice = render((folder / "README.md").read_text(encoding="utf-8"), f"{unit_id}-practice-")
-    practice = rewrite_unit_links(practice, unit_id, all_units)
+    practice = rewrite_unit_links(practice, unit_id, "practice", all_units)
     practice = re.sub(r"<h1[^>]*>.*?</h1>", "<h1>Practice</h1>", practice, count=1, flags=re.S)
     eyebrow = f'<span class="eyebrow">Unit {number:02d} · {head["title"]}</span>'
     return (

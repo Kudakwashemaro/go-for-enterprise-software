@@ -10,6 +10,29 @@
 | **Spec** | Array types; Slice types; Map types; Struct types; Pointer types; Composite literals; Index and Slice expressions; Appending to and copying slices; Address operators; Allocation |
 | **Practice** | [README.md](README.md): 4 drills, Lab 2, HW 1, Exercise 3 |
 
+## Before you start
+
+From unit 1 you need the basic types and conversions, how a string holds bytes and runes
+([unit 1's section on strings](../01-basics/NOTES.md#2-strings-bytes-and-runes)), and the rule that
+`range` hands you a copy of each element
+([unit 1's section on control flow](../01-basics/NOTES.md#3-control-flow-and-declarations)). Almost
+every task here also reads its input with `bufio.Scanner`, as in unit 1's section 4.
+
+The hard part of this unit is sharing. Two slices can show the same array, so a change through one
+appears in the other. A map passed to a function can be changed by it, while a struct passed the same
+way is a copy. Most bugs in this unit, and a good share of the ones in production Go, come from not
+knowing which of these you're holding. Sections 2 and 4 give you the rules. Once they click, you can
+read any assignment or function call and say what it does to your data, and that pays off in every
+later unit, most of all in concurrency (unit 7).
+
+A good way through:
+
+1. Watch the ★ videos. Slices in Detail is the one to rewatch if section 2 doesn't click.
+2. Read with `playground/` open and a pen. For every slicing example, draw the array and each slice's
+   pointer, length and capacity before you look at the output.
+3. Answer Check yourself without looking. A question you miss tells you which section to reread.
+4. Then start the [practice](README.md).
+
 ## Watch
 
 | | Video | Who | Length |
@@ -36,6 +59,10 @@
 
 ## 1. Arrays, slices and maps
 
+Nearly every program keeps a list of things or looks things up by a key. Go builds in three containers
+for that: arrays, slices and maps. Choosing between them, and knowing what each does when you copy it,
+is the core skill of this unit.
+
 **Arrays are values**. `[3]int` and `[4]int` are different types: the length is part of the
 type. An array variable holds its elements, so assignment and parameter passing copy all of them, and
 `==` compares contents. `[...]int{1, 2, 3}` lets the compiler count. Fixed arrays are rare in everyday
@@ -43,7 +70,8 @@ Go. You'll meet them as map keys (`[32]byte` hashes) and inside slices.
 
 **A slice is a window onto an array**. It is a three-word header holding a pointer to an element,
 a length and a capacity. `arr[low:high]` shows elements `low` up to (not including) `high`. `make([]T, len,
-cap)` allocates a hidden array. Indexing checks the length, not the capacity.
+cap)` allocates a hidden array. Indexing checks the length, not the capacity: the spare room past the
+length is reached through `append` or by reslicing, never by indexing.
 
 ```go
 // Arrays are values; a slice is a window onto an array.
@@ -82,7 +110,9 @@ A slice of slices is a grid. Each row is a separate slice, so rows may differ in
 **Maps** are built in: `m[k] = v`, `m[k]`, `len(m)`, `delete(m, k)` and `clear(m)`. The key type
 must be comparable, which rules out slices, maps and functions as keys. A missing key reads as the zero
 value, so `counts[w]++` needs no special case. When "absent" and "zero" differ, use comma-ok. Map order is
-random on purpose, so sort the keys when order matters. `fmt` sorts them for printing.
+random on purpose, so that no program comes to depend on an order the language never promised. Sort the
+keys when order matters. `fmt` sorts them for printing, which is why a printed map can look ordered
+while a `range` over it isn't.
 
 ```go
 // Maps: add, update, comma-ok, group with a map of slices, delete.
@@ -126,7 +156,8 @@ Three map rules to know cold:
 
 - **Grouping is one line**. A missing key gives a nil slice, and `append` accepts nil.
 - **Structs and arrays make good composite keys**: `map[Point]int` needs no string
-  concatenation. A map element is not addressable, though. `m["home"].X = 10` is a compile error, so
+  concatenation. A map element is not addressable, though, because the map moves its elements around as
+  it grows and a pointer into it would go stale. `m["home"].X = 10` is a compile error, so
   read the value, change it and store it back. Or store pointers: `map[string]*Point`.
 - **A nil map reads like an empty one, but writing to it panics**:
   `panic: assignment to entry in nil map`. Always `make` the map or use a literal first.
@@ -171,10 +202,13 @@ item0;item1;item2; a-b
 ```
 
 **Composite literals drop inner types**: `[]Point{{1, 2}, {3, 4}}`, `map[string]Point{"o": {0, 0}}`,
-and index keys in arrays (`[128]bool{'a': true}`). **The `slices` and `maps` packages** replace
-most hand-written loops. `slices.Sort`, `Index`, `Contains`, `SortFunc` (with `cmp.Compare` and `cmp.Or` for
-"by length, then A–Z"), `slices.Sorted(maps.Keys(m))`, `maps.Clone`. The built-ins for collections are `len`, `cap`,
-`make`, `append`, `copy`, `delete`, `clear`, `min` and `max`.
+and index keys in arrays (`[128]bool{'a': true}`).
+
+**The `slices` and `maps` packages** replace most hand-written loops: `slices.Sort`, `Index`, `Contains`,
+`SortFunc` (with `cmp.Compare` and `cmp.Or` for "by length, then A–Z"), `slices.Sorted(maps.Keys(m))`,
+`maps.Clone`. Reach for them before you write a loop. They're tested, and a reader knows at once what
+`slices.Contains` does, while a loop has to be read line by line. The built-ins for collections are
+`len`, `cap`, `make`, `append`, `copy`, `delete`, `clear`, `min` and `max`.
 
 ```go
 // fragment
@@ -190,12 +224,17 @@ fmt.Println(pts, vowels['e'], words, slices.Index(words, "kiwi"))
 
 ## 2. Slices in detail
 
+Slices are the type you'll use most in Go, and the source of many of its most confusing bugs, because
+two slices can quietly share one array. The behaviour is completely regular, though, so a few rules explain all of
+it.
+
 Draw the header and the array on paper before you trust your intuition. Four rules cover almost every bug.
 
 1. **Slicing never copies**. Every slice of one array sees the same elements.
 2. **`append` writes into spare capacity**. If the slice has room, `append` overwrites whatever
    another slice shows there. If it has none, it moves to a new, larger array. Either way, always assign the
-   result: `s = append(s, x)`. A bare `append(s, x)` is a compile error. Growth sizes are an
+   result: `s = append(s, x)`, because the new length, and maybe a new array, exist only in the header
+   `append` returns. A bare `append(s, x)` is a compile error. Growth sizes are an
    implementation detail: on go1.27.1 the capacity goes 0 → 4 → 8 → 16 → 32 for `[]int`.
    Never depend on that.
 3. **`a[low:high:max]` caps the capacity**, so the next append must copy and can't trample the original.
@@ -247,10 +286,12 @@ true false 0 0
 
 **nil vs empty**. Both have length 0, range and append the same, and print as `[]`. They differ only
 for `s == nil`, `%#v`, and encoders: `encoding/json` writes `null` for nil and `[]` for empty. Test "no
-elements" with `len(s) == 0`, and return nil for "nothing found".
+elements" with `len(s) == 0`, and return nil for "nothing found". The difference matters at an API
+boundary, where a client may treat `null` and `[]` differently.
 
 **`range` gives you copies.** The loop variable is a copy of each element, so changing a struct through it
-changes nothing. Write through the index instead. To remove elements in place, use `slices.DeleteFunc`
+changes nothing. You met this rule in unit 1; with structs it bites harder, because the loop reads as if
+it updates each item. Write through the index instead. To remove elements in place, use `slices.DeleteFunc`
 (it also clears the freed tail):
 
 ```go
@@ -290,7 +331,7 @@ Output:
 [{pen 30} {pad 50}] 2
 ```
 
-**Two production traps:**
+**Two production traps.** Both pass most small tests, which is how they reach production:
 
 - **Pointer to an element, then append.** `p := &s[0]; s = append(s, x)` may move `s` to a new array. `p`
   then points into the old one, and later writes through `p` are invisible in `s`.
@@ -299,6 +340,10 @@ Output:
 
 ## 3. Structs, struct tags and JSON
 
+A struct groups the fields that describe one thing, such as an order or a log line, and gives the group
+a name and a type. Struct tags then let the same type travel in and out of JSON, which is how most
+services talk to each other.
+
 **A struct is a sequence of named fields**. Give it a name with `type Point struct{ X, Y int }`.
 A struct value contains its fields directly, so assignment copies every field. A slice, map or pointer field
 copies only its header, and the copy shares the data. Prefer **keyed literals**: they say what each value
@@ -306,8 +351,9 @@ means, and they keep compiling when a field is added. `go vet` flags unkeyed lit
 packages' structs.
 
 **Comparing structs**. `==` compares field by field when every field is comparable, so a
-comparable struct can be a map key. A struct containing a slice, map or function can't use `==`; compare it
-field by field with `slices.Equal`. **Anonymous structs** are the usual shape of test tables:
+comparable struct can be a map key. A struct containing a slice, map or function can't use `==`
+(the compiler says `struct containing []string cannot be compared`); compare it field by field, with
+`slices.Equal` for the slice fields. **Anonymous structs** are the usual shape of test tables:
 `[]struct{ in, want string }{...}`.
 
 ```go
@@ -356,8 +402,10 @@ map[{3 4}:2]
 | `json:"at,omitzero"` | omit when the zero value, which also works for structs like `time.Time` (Go 1.24) |
 | `json:"-"` | never encoded or decoded |
 
-`encoding/json` sees only **exported** (capitalised) fields, so a tag on `secret` does nothing. A malformed
-tag such as `` `json:name` `` compiles silently, and `go vet` reports it.
+`encoding/json` sees only **exported** (capitalised) fields, so a tag on `secret` does nothing. The
+package is ordinary Go code in another package, and the export rule applies to it like any other
+caller. A malformed tag such as `` `json:name` `` compiles silently, and `go vet` reports it, which is
+one more reason to run `go vet` before every save.
 
 ```go
 // Field tags drive encoding/json; only exported fields are seen.
@@ -404,11 +452,17 @@ integer cents (`int64`), never `float64`.
 
 ## 4. Value vs reference semantics, pointers and nil
 
+Every assignment and every function call in Go copies a value. This section answers the question that
+follows: what does the copy still share with the original? Get that right and you can tell, by reading
+a call, whether it can change your data.
+
 **Pointers**. `&x` gives the address of the variable `x`. `*p` is the variable `p` points to, and
 `p.X` is shorthand for `(*p).X` on a struct. There is no pointer arithmetic: `p++` is a compile
 error. Returning the address of a local variable is safe, because escape analysis moves it to the
 heap. `new(T)` makes a zero `T`, and since Go 1.26 `new(expr)` makes a variable holding a value:
-`new(3)` is an `*int`. That is handy for optional fields.
+`new(3)` is an `*int`. That is handy for optional fields. Coming from Java or Python, where objects are
+always reached through references, note the difference: a Go struct is copied whenever you assign or
+pass it, unless you pass a pointer.
 
 ```go
 // Pointers: & takes an address, * follows it, p.X means (*p).X.
@@ -460,7 +514,8 @@ true false
 
 Use **value semantics** (pass and store `T`) for small, immutable-feeling data: points, money, timestamps.
 Use **pointer semantics** (`*T`) when the value must be changed in place, is large, or must not be copied
-(it holds a mutex, a file or a buffer). Pick one per type and stick to it. Unit 4 makes this the receiver
+(it holds a mutex, a file or a buffer). Pick one per type and stick to it, so that nobody reading a call
+has to check the function to learn whether it might change the value. Unit 4 makes this the receiver
 choice.
 
 **nil** is the zero value of six kinds of type, and each behaves differently (Campoy's talk):
@@ -492,12 +547,19 @@ Output:
 recovered: assignment to entry in nil map
 ```
 
-The sixth kind, a nil channel, blocks forever on send and receive (unit 7). Dereferencing a nil pointer is
-Go's `NullPointerException`: `panic: runtime error: invalid memory address or nil pointer dereference`. Read the trace from the top. The first frame in your own file is where it happened. Only
-pointer-ish types can be nil. A `Point` variable never can, which is a good reason to use values where you
-can.
+The sixth kind, a nil channel, blocks forever on send and receive (unit 7).
+
+Dereferencing a nil pointer is Go's `NullPointerException`:
+`panic: runtime error: invalid memory address or nil pointer dereference`. Read the trace from the top.
+The first frame in your own file is where it happened, and the usual cause is a pointer that was
+declared but never set, often one stored in a map or a struct field. Only pointer-ish types can be nil.
+A `Point` variable never can, which is a good reason to use values where you can.
 
 ## 5. Regular expressions and text search
+
+Logs, user input and config files are all text, and you'll often need to find or pull out parts of
+them. Go gives you the `strings` package for fixed patterns, `regexp` for patterns whose shape varies,
+and `text/template` to turn data back into text.
 
 Reach for `strings` first: `Contains`, `HasPrefix`, `Index`, `Fields`, `Cut`, `Split`, `ReplaceAll`.
 They're faster and clearer. Use `regexp` when the shape varies.
@@ -505,6 +567,8 @@ They're faster and clearer. Use `regexp` when the shape varies.
 Go's `regexp` is **RE2**. It always runs in time linear in the input, so it has no backreferences and no
 lookaround. Compile once, at package level, with `regexp.MustCompile`, which panics on a bad pattern at
 start-up rather than mid-request. Write patterns in raw strings (`` `\d+` ``) so backslashes stay literal.
+In a double-quoted string, `"\d+"` doesn't even compile: Go reads `\d` as a string escape and reports
+`unknown escape`.
 
 | Method | Returns |
 |--------|---------|
@@ -587,8 +651,8 @@ pen   3
 ink   0 (out)
 ```
 
-Templates read only exported fields. Use `html/template` (unit 11) for anything that ends up in a browser:
-it escapes for you.
+Templates read only exported fields, for the same reason `encoding/json` does. Use `html/template`
+(unit 11) for anything that ends up in a browser: it escapes for you.
 
 ## Key points
 
@@ -602,6 +666,23 @@ it escapes for you.
 - nil slices and maps are safe to read. Nil pointers, functions and map writes panic.
 - `regexp` is RE2 (linear time, no backreferences): compile once at package level, use named groups, and prefer `strings` when it's enough.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `panic: assignment to entry in nil map` | The map was declared with `var m map[K]V`, or is a struct field, and never made. Create it with `make` or a literal before the first write. | Section 1, the three map rules |
+| A change through one slice shows up in another, or an `append` overwrote a value | The slices share one backing array. Cap the capacity with `s[i:j:j]`, or copy with `slices.Clone`. | Section 2, rules 1 to 3 |
+| A loop over a slice of structs changed nothing | `for _, v := range s` hands you copies. Write through `s[i]`. | Section 2, `range` gives you copies |
+| `cannot assign to struct field m["a"].Count in map` | Map elements aren't addressable. Read the value, change it and store it back, or keep pointers in the map. | Section 1, the three map rules |
+| A field is missing from the JSON output, or stays empty after decoding | The field is unexported (lower-case first letter), or its tag is malformed. `go vet` reports bad tags. | Section 3, field tags |
+| The output order changes from one run to the next | You ranged over a map. Sort the keys first, for example with `slices.Sorted(maps.Keys(m))`. | Section 1, maps |
+| `panic: runtime error: invalid memory address or nil pointer dereference` | A pointer that was never set was followed. The first stack line in your own file shows where. | Section 4, nil |
+| `unknown escape` on a line with a regexp | The pattern is in double quotes, so Go reads `\d` as a string escape. Use a raw string in backquotes. | Section 5, Regular expressions and text search |
+
+Still stuck? Reread the section the table points to. For slices, the two Go blog posts in the reading
+list draw the header and the array, and are worth a second read. In the VS Code panel, `/hint`
+followed by the task name gives you one hint at a time, never the answer.
+
 ## Check yourself
 
 1. `a := []int{1, 2, 3, 4}; b := a[1:3]; b = append(b, 9)`. What are `a` and `b`, and what single change keeps `a` intact?
@@ -613,11 +694,11 @@ it escapes for you.
 
 <details><summary>Answers</summary>
 
-1. `a` is `[1 2 3 9]` and `b` is `[2 3 9]`: `b` had capacity 3, so `append` wrote into `a[3]`. Write `a[1:3:3]` to cap the capacity.
-2. Map elements aren't addressable. Read, change and store back (`p := m["home"]; p.X = 10; m["home"] = p`), or store pointers (`map[string]*Point`).
-3. No. The field is unexported, and `encoding/json` only sees exported fields, whatever the tag says.
-4. Only the change to element 0: both headers point at the same array. The caller's header still has the old length, so the appended value is invisible to it; that's why functions that grow a slice return it.
-5. Read a key (zero value), `len`, `range` and `delete` are all safe. Assigning `m[k] = v` panics.
-6. Compiling is expensive, and `MustCompile` panics on a bad pattern. At package level the cost is paid once and a bad pattern fails at start-up, not in the middle of a request.
+1. `a` is `[1 2 3 9]` and `b` is `[2 3 9]`: `b` had capacity 3, so `append` wrote into `a[3]`. Write `a[1:3:3]` to cap the capacity. (Section 2, Slices in detail.)
+2. Map elements aren't addressable. Read, change and store back (`p := m["home"]; p.X = 10; m["home"] = p`), or store pointers (`map[string]*Point`). (Section 1, the three map rules.)
+3. No. The field is unexported, and `encoding/json` only sees exported fields, whatever the tag says. (Section 3, field tags.)
+4. Only the change to element 0: both headers point at the same array. The caller's header still has the old length, so the appended value is invisible to it; that's why functions that grow a slice return it. (Section 4, What a copy shares.)
+5. Read a key (zero value), `len`, `range` and `delete` are all safe. Assigning `m[k] = v` panics. (Section 4, nil, and section 1, the three map rules.)
+6. Compiling is expensive, and `MustCompile` panics on a bad pattern. At package level the cost is paid once and a bad pattern fails at start-up, not in the middle of a request. (Section 5, Regular expressions and text search.)
 
 </details>

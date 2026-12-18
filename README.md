@@ -1,10 +1,14 @@
 # Go for Enterprise Software
 
-A 19-unit Go course (units 0–18) that follows the GO7 structure, from a first program to production
-systems. Units 0–9 cover the language and its tools. Units 10–18 go into production work: performance,
+A 19-unit Go course (units 0–18) that takes you from a first program to production systems, following
+the GO7 structure. Units 0–9 teach the language and its tools. Units 10–18 put it to work: performance,
 HTTP, databases, production APIs, gRPC, events, cloud-native deployment, distributed systems and a
-capstone. Every unit has notes (watch, read, learn) and practice tasks with a "Done when"
-checklist, and Claude, running in VS Code, offers to mark each task you save.
+capstone.
+
+It's written for programmers who know another language and want to use Go at work. Every unit has
+notes (what to watch, what to read, and the teaching itself) and practice tasks, each with a "Done
+when" checklist so you know when you've finished. Work in VS Code with Claude and every task you save
+can be marked out of 10, with hints on what to fix rather than the answer.
 
 - **Read it online:** [kudakwashem.is-a.dev/courses/go](https://kudakwashem.is-a.dev/courses/go)
 - **Course notes (PDF):** [go-for-enterprise-software.pdf](https://github.com/Kudakwashemaro/go-for-enterprise-software/releases/latest/download/go-for-enterprise-software.pdf). Every
@@ -12,6 +16,9 @@ checklist, and Claude, running in VS Code, offers to mark each task you save.
 - **Licence:** the notes are CC BY 4.0 and the code is MIT. See [Licence](#licence).
 
 ## Get started
+
+Setting up takes four steps. If one of them fails, [If something goes wrong](#if-something-goes-wrong)
+at the end of this page covers the usual causes.
 
 1. Install Go 1.27 or later and staticcheck (`go install honnef.co/go/tools/cmd/staticcheck@latest`).
 2. Clone this repository and open its folder (the one with `go.mod`) in VS Code, with the Claude Code
@@ -28,7 +35,8 @@ GitHub, fork the repository and remove the unit-folder rules from `.gitignore` i
 
 1. Open this folder (the one with `go.mod`) in VS Code and open the Claude panel.
 2. Say anything ("hi", "let's start"). Claude starts the save watcher (or type `/watch`).
-3. Open the unit's `NOTES.md`: watch the ★ videos, read, and run the examples it names.
+3. Open the unit's `NOTES.md`. Start with **Before you start**, watch the ★ videos, then read with a
+   terminal open and try the programs in `playground/`.
 4. Open the unit's `README.md` and pick the next task. Create its folder and `main.go`, then write the program.
 5. Save. Claude asks: **"You saved … Mark it now?"**
    - **Mark it**: Claude runs gofmt, go vet, staticcheck, the program and its tests, then scores it
@@ -77,16 +85,19 @@ course document.
 
 ## Order of work
 
-There are no time estimates. Work through the units in order, and don't move on while a task scores
-under 7. Projects are bigger: start them when their unit says, then keep them going alongside the next
-unit. The Midterm (in unit 6) covers units 0–6. The Final (in unit 18) covers everything. After each of
+There are no time estimates and no deadlines: go at the pace that lets you finish each task properly.
+Work through the units in order, because each one builds on the ones before it, and don't move on while
+a task scores under 7. Projects are bigger: start them when their unit says, then keep them going
+alongside the next unit. The Midterm (in unit 6) covers units 0–6. The Final (in unit 18) covers everything. After each of
 units 0–9, read the matching chapter of [the Go spec](https://go.dev/ref/spec). By then you can follow it.
 
 ## What's in a unit
 
-**`NOTES.md`** has a header table (GO7 topics, spec chapters, practice), then
-**Watch** (★ means watch first), **Read**, one section per GO7 lecture topic, **Key points**, and
-**Check yourself**, with the answers folded at the end.
+**`NOTES.md`** has a header table (GO7 topics, spec chapters, practice), then **Before you start**
+(what you need from earlier units and a way through this one), **Watch** (★ means watch first),
+**Read**, one section per GO7 lecture topic, **Key points**, **If you get stuck** (the errors people
+hit most in the unit, what they mean and where to look), and **Check yourself**, with the answers
+folded at the end.
 
 **`README.md`** is the practice:
 
@@ -95,7 +106,8 @@ units 0–9, read the matching chapter of [the Go spec](https://go.dev/ref/spec)
 2. **Break it → `_break/` and `answers.md`.** Cause each listed error on purpose, one program per
    folder (`NN-unit/_break/<name>/main.go`), and paste the exact message into `answers.md`.
 3. **Build (marked).** Drills (`dN-`), the GO7 lab (`labN-`), homework (`hwN-`), the exercise
-   (`exN-`) and projects (`pN-`). Each has a "Done when" checklist and an Explain question.
+   (`exN-`) and projects (`pN-`). Each has a "Done when" checklist, an Explain question, and an
+   **If you get stuck** pointer to the idea and the section that explains it.
 
 ### Conventions for every Build task
 
@@ -199,14 +211,40 @@ func TestMean(t *testing.T) {
 Run it with `go test -v ./03-functions/d1-stats`. Test what the function does, not how it does it:
 one table, one case per behaviour, and a name that says which behaviour. Unit 6 covers the rest.
 
+## When a task doesn't pass, or you're stuck
+
+Redos are part of the course, most of all in the early units and the projects. A score under 7 isn't a
+verdict on you. It means some "Done when" points aren't met yet, and the mark tells you which.
+
+- **Start with the "Fix next" list.** Each item names a file and line and gives a hint. Work through
+  them in order, save, and mark again. Your best score is the one that's kept.
+- **Find the idea behind the miss.** The mark's **Read** line points to the notes section that covers
+  it. Reread that section with your task open, then try the idea on its own in `playground/`.
+- **Take hints one at a time.** Each `/hint` goes one step further: first the concept and where the
+  notes explain it, then the shape of the approach, then the standard library piece to use, then
+  pseudo-code for the hard part. Stop as soon as you can carry on alone.
+- **Check the unit's "If you get stuck" table.** It lists the errors people hit most in that unit, what
+  each one usually means, and where to read about it.
+- **Make the problem smaller.** Copy the failing part into `playground/` and cut it down until only the
+  problem is left. Most bugs show themselves once they fit in ten lines.
+- **Step away from a project, not from the course.** If a project stage has you stuck, read the next
+  unit's notes and come back to it.
+- **Lost track of where you are?** `/next` reads your progress and tells you what to do next.
+
 ## If something goes wrong
+
+These are setup problems. For trouble with a task itself, see the section above.
 
 - **No marking offer after a save:** the watcher may have stopped. Type `/watch`.
 - **`go: command not found` in the VS Code terminal:** Go's `bin` folder isn't on your `PATH` yet. Add it,
   then restart VS Code so its terminal picks the change up.
 - **Red squiggles everywhere:** make sure VS Code has this folder open (the one with `go.mod`), not a
   parent folder.
+- **`staticcheck: command not found`:** `go install` put it in `$(go env GOPATH)/bin`. Add that folder to
+  your `PATH` and restart the terminal.
 - **Two `main` functions in one folder:** each program needs its own folder.
+- **The marker says database tests were skipped (unit 12 on):** they skip when `TEST_DATABASE_URL` and
+  `TEST_REDIS_ADDR` aren't set. Start the unit's compose file and set both as the unit 12 README shows.
 - **A container or kind cluster is still running after a lab:** `docker ps`, then `docker stop <id>`,
   or `kind delete cluster --name <name>`.
 

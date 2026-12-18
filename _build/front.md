@@ -1,8 +1,10 @@
 # About this course
 
-This document follows the GO7 course structure, units 0 to 18. Units 0–9 cover the language and its
-tools, from a first program to generics and reflection. Units 10–18 go into production work:
-performance, services, data, gRPC, events, cloud-native deployment and distributed systems.
+This course takes you from a first Go program to production systems, in 19 units that follow the GO7
+course structure. Units 0–9 teach the language and its tools, from a first program to generics and
+reflection. Units 10–18 put it to work: performance, services, data, gRPC, events, cloud-native
+deployment and distributed systems. It's written for programmers who know another language and want to
+use Go at work.
 
 - **Read online:** [kudakwashem.is-a.dev/courses/go](https://kudakwashem.is-a.dev/courses/go)
 - **Source, updates and the PDF:** [github.com/Kudakwashemaro/go-for-enterprise-software](https://github.com/Kudakwashemaro/go-for-enterprise-software)
@@ -12,19 +14,34 @@ performance, services, data, gRPC, events, cloud-native deployment and distribut
 
 Each unit has two parts:
 
-- **Notes:** what to watch, what to read, the condensed teaching (one section per GO7 lecture topic),
-  key points, and questions to check yourself.
+- **Notes:** a short "Before you start" (what you need and a way through the unit), what to watch, what
+  to read, the teaching itself (one section per GO7 lecture topic), key points, an "If you get stuck"
+  table of the unit's common errors, and questions to check yourself.
 - **Practice:** *Predict* (write down what snippets print, then check), *Break it* (cause listed errors
   on purpose and record the messages), and *Build*: drills, the GO7 lab, homework, the exercise and
-  projects. Each task has a "Done when" checklist and an "Explain" question.
+  projects. Each task has a "Done when" checklist, an "Explain" question and a pointer for when you're
+  stuck.
 
-There are no time estimates. Work through the units in order, and don't move on while a task scores
-under 7/10. Projects can run alongside the next unit. The midterm (after unit 6) covers units 0–6. The
-final (in unit 18) covers everything.
+There are no time estimates and no deadlines. Work through the units in order, because each builds on
+the ones before it, and don't move on while a task scores under 7/10. Projects can run alongside the
+next unit. The midterm (after unit 6) covers units 0–6. The final (in unit 18) covers everything.
 
-The work happens in your clone of the course repository (a Go module named `practice`). Each task gets its own
-folder, such as `02-composite-data/d2-inventory/main.go`. Save a task file in VS Code and Claude offers
-to mark it.
+The work happens in your clone of the course repository (a Go module named `practice`). Each task gets
+its own folder, such as `02-composite-data/d2-inventory/main.go`. Save a task file in VS Code and Claude
+offers to mark it.
+
+## When you're stuck
+
+Getting stuck is part of learning Go, not a sign you're in the wrong course. When it happens:
+
+1. Read the first error message only, and find its line. Later errors are often knock-on effects.
+2. Look the message up in the unit's "If you get stuck" table, and reread the section it points to.
+3. Cut the problem down in `playground/` until only the failing part is left.
+4. Ask for one hint at a time with `/hint` in the VS Code panel. Each hint goes one step further, and
+   none of them is the answer.
+
+A task that scores under 7 comes back with a short list of what to fix. Fix it, save, and it's marked
+again; the best score is kept.
 
 ## Unit map
 

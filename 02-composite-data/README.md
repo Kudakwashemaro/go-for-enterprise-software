@@ -5,9 +5,18 @@
 Run every command from the workbook root. Before running each slicing example, draw the slice and its
 backing array on paper.
 
+Work through the page in order. Predict and Break it come first, because nearly every slice and map
+bug in the tasks is one of those items inside a bigger program. The four drills each practise one part
+of the notes. Lab 2, HW 1 and Exercise 3 are larger: build them a piece at a time, and run each piece
+against the sample input before you add the next. Before you save a task, run `gofmt -l`, `go vet` and
+`staticcheck` on its folder. A score under 7 comes with a short "Fix next" list: work through it, save
+again, and the task is marked again.
+
 ## 1. Predict → `answers.md`
 
-Write `02-composite-data/answers.md`: your prediction first, then what actually happened.
+Slices and maps follow their rules exactly, but not always the way you'd guess. A wrong prediction here
+costs one line and shows you which rule to reread; the same mistake inside a lab is much harder to
+find. Write `02-composite-data/answers.md`: your prediction first, then what actually happened.
 
 - **P1.** `s := make([]int, 3, 10); t := append(s, 4); s = append(s, 5); fmt.Println(t[3])`
 - **P2.** `var m map[string]int; fmt.Println(m["x"], len(m))`. What happens if the next line is `m["x"] = 1`?
@@ -25,7 +34,8 @@ Write `02-composite-data/answers.md`: your prediction first, then what actually 
 
 ## 2. Break it → `_break/<name>/main.go`
 
-Paste the exact message for each into `answers.md`. For run-time panics, also paste the first stack line that points into your file.
+Each of these breaks one rule from the notes on purpose. Meeting the message in a five-line program
+means you'll know the cause when it turns up in a long one. Paste the exact message for each into `answers.md`. For run-time panics, also paste the first stack line that points into your file.
 
 | Name | Make this happen |
 |------|------------------|
@@ -67,6 +77,11 @@ Write these yourself, without the `slices` package:
 
 **Explain** (comment at the top of main.go): Why does `chunk` need a three-index slice expression, and what goes wrong without it?
 
+**If you get stuck:** section 2's four rules are the whole drill. Print `len` and `cap` of every chunk
+while you work: those two numbers tell you whether the Done-when's append test can pass. For
+`removeAt`, print the caller's slice after the call to see what your comment should say, and for
+`dedupe`, remembering what you've already seen is a job for a map (section 1).
+
 ### d2-inventory: a stock keeper
 
 Folder: `02-composite-data/d2-inventory/`
@@ -103,6 +118,11 @@ history apples: +10 -3
 
 **Explain:** Why does `stock[name] += n` work for a name that isn't in the map yet?
 
+**If you get stuck:** section 1's maps example uses every operation you need, including a map of slices
+like the history. Split each line with `strings.Fields` and check the number of words before you index
+into the result. `remove` must check the stock before it changes anything, so a refused removal leaves
+both maps as they were.
+
 ### d3-anagrams: group anagrams
 
 Folder: `02-composite-data/d3-anagrams/`
@@ -123,6 +143,12 @@ $ echo "listen silent enlist google tinsel banana inlets elgoog stone tones note
 - [ ] Each output line is built with `strings.Builder` or `strings.Join`.
 
 **Explain:** The map already holds every group. Why do you still have to sort before printing?
+
+**If you get stuck:** the key is the word's runes in sorted order: convert to `[]rune`, sort, convert
+back (section 1 covers `[]rune` and the `slices` package). Lower-case each word before anything else,
+and remember the words you've seen so `Listen` doesn't join a group twice. The group order is the
+notes' "by length, then A–Z" sort from section 1, with the group size in place of the length and the
+first comparison reversed so the largest comes first.
 
 ### d4-json: field tags at work
 
@@ -155,6 +181,12 @@ Then decode the same input with a `json.Decoder` that calls `DisallowUnknownFiel
 - [ ] Every `Marshal`/`Unmarshal`/`Decode` error is checked.
 
 **Explain:** Why doesn't `encoding/json` see the field `secret`, even if you gave it a tag?
+
+**If you get stuck:** section 3 has this `Product` type in a complete program; run it first and compare
+its output with what the task asks for. In the round-trip test, `Internal` and `secret` don't survive
+the trip, so compare only the fields JSON carries, with `slices.Equal` for `Tags`, since `==` won't
+compile on a struct with a slice field. [Unit 0's first real program](../00-workflow/NOTES.md#3-a-first-real-program)
+shows the shape of a test.
 
 ### lab2-orders: Slices, Maps and Structs (GO7 Lab 2)
 
@@ -226,6 +258,12 @@ $ go run ./02-composite-data/lab2-orders json < playground/orders.csv 2>/dev/nul
 
 **Explain:** If the map held `Order` values and you wrote `o := orders[id]; o.Lines = append(o.Lines, l)` without storing `o` back, what would be lost, and why?
 
+**If you get stuck:** build it in stages and run each one against the sample: parse and validate the
+lines first, with their error messages, then group them into orders, then the three summaries, and
+the `json` mode last. How you store orders in the map comes down to section 1's three map rules and
+section 4's table of what a copy shares; whichever you choose, print one order that has two lines early
+on, to prove the second line was kept.
+
 ### hw1-logscan: Text Processing (GO7 HW 1)
 
 Folder: `02-composite-data/hw1-logscan/`
@@ -290,6 +328,12 @@ Nothing secret here; ref 2026-12-01.
 
 **Explain:** Go's `regexp` guarantees linear-time matching. What feature common in other regex engines does it give up for that, and why does the guarantee matter for a server that matches user input?
 
+**If you get stuck:** start with the log-line pattern alone. Write it in a raw string, try it on every
+sample line, and print the named groups before you count anything; `logLine` in section 5 is the same
+idea with fewer fields. Fill the `Report` struct and check it with `%+v` before you write the template.
+For `redact`, `ReplaceAllStringFunc` hands your function the whole match, so take the last four digits
+from that string, and try your card pattern on the date line too.
+
 ### ex3-wordfreq: Word Frequency
 
 Folder: `02-composite-data/ex3-wordfreq/`
@@ -333,3 +377,9 @@ $ go run ./02-composite-data/ex3-wordfreq 3 < playground/proverb.txt
 - [ ] Text processing (split, rank) is in its own file, apart from `main.go`.
 
 **Explain:** Why does `ranked[:min(top, len(ranked))]` need the `min`, and what would happen without it when the text has 3 different words and N is 10?
+
+**If you get stuck:** `strings.FieldsFunc` splits wherever your function returns true, so yours returns
+true for every rune that is not a letter, a digit or an apostrophe (unit 1's section 2 lists the
+`unicode` functions). Lower-case and trim apostrophes after splitting, and skip a word that ends up
+empty. The ranking is the "by length, then A–Z" sort from section 1 of the notes, with the count in
+place of the length and the highest count first.

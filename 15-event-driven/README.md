@@ -16,7 +16,20 @@ docker run -d --rm --name pg    -p 5433:5432 -e POSTGRES_PASSWORD=dev -e POSTGRE
 franz-go's in-memory fake cluster (`kfake.NewCluster(kfake.SeedTopics(3, "invoices"))`). Postgres tests
 read `SHOP_TEST_DSN` and call `t.Skip` when it's unset. The marker runs them with a database.
 
+Work through the page in order: d1 to d3 each practise one pattern, and the lab puts them together.
+Start only the container a task needs, and check it's up before you suspect your code: `docker ps`
+should list it. For the Postgres tests, export
+`SHOP_TEST_DSN=postgres://postgres:dev@localhost:5433/shop?sslmode=disable` (the `pg` container above);
+without it they skip, and a skipped test reads like a pass unless you run with `-v`. Rerun
+`go test -race` on the task after every change: the tests are how you replay a crash or a duplicate on
+purpose. A score under 7 comes with a short "Fix next" list: fix those points, save, and the task is
+marked again.
+
 ## 1. Predict → `answers.md`
+
+These items are the counts and orderings the patterns depend on. If you can predict them, you can
+picture what a broker will do, and that's what debugging this unit's code needs. Write your prediction
+first, then what actually happened.
 
 - **P1.** A stream has `Duplicates: 2*time.Minute`. You `js.Publish` with `WithMsgID("o-1")` (ack sequence 1), then publish another message, then publish `o-1` again. What do the third ack's `Sequence` and `Duplicate` show?
 - **P2.** A consumer has `MaxDeliver: 3`, and its handler calls `msg.Nak()` every time. How many times is the message delivered, and what happens after that?
@@ -27,6 +40,9 @@ read `SHOP_TEST_DSN` and call `t.Skip` when it's unset. The marker runs them wit
 - **P7.** A consumer group processed offsets 0–3 of partition 0 and committed. What offset does `FetchOffsets` report for partition 0?
 
 ## 2. Break it → `_break/<name>/main.go`
+
+Each of these is a failure you'd otherwise meet in the lab with a lot of code around it; causing it
+alone, on purpose, shows you the symptom and its cause side by side.
 
 | Name | Make this happen |
 |------|------------------|
@@ -52,6 +68,11 @@ A `JOBS` stream (`WorkQueuePolicy`, subjects `jobs.>`) and a `DLQ` stream (`dlq.
 
 **Explain:** Why does a `WorkQueuePolicy` stream suit jobs, while `orders.created` (read by billing *and* shipping) needs `Limits` or `Interest` retention?
 
+**If you get stuck:** section 1 of the notes has the consumer settings and the ack table. Keep the
+delivery limit in one constant used by both `MaxDeliver` and the worker's dead-letter check, or the
+poison job stops arriving before your code copies it to `dlq.jobs`. In the tests, wait for the embedded
+server's `ReadyForConnections` before connecting, and give each test its own `t.TempDir()` store.
+
 ### d2-kafka-partitions: keys, groups and commits
 
 Folder: `15-event-driven/d2-kafka-partitions/`
@@ -66,6 +87,11 @@ that applies the events to in-memory balances.
 
 **Explain:** Why can't a consumer group with 3 partitions use a 4th consumer, and why is the account the right key?
 
+**If you get stuck:** section 2 of the notes covers keys, groups and when to commit. `PollFetches`
+waits until records arrive or its context ends, so a test should stop once it has counted the events it
+expects, with a context timeout as a backstop. With real Kafka, a group that committed on one run
+resumes after those commits on the next; use a fresh group ID when you want to start over.
+
 ### d3-resilience: retries and sagas, tested
 
 Folder: `15-event-driven/d3-resilience/` · a library package `resilience`, no `main`
@@ -76,6 +102,11 @@ Folder: `15-event-driven/d3-resilience/` · a library package `resilience`, no `
 - [ ] Table-driven tests: success after N transient failures; give-up after `Attempts`; a permanent error makes one call; cancellation mid-wait; every ceiling stays ≤ `Max`; a saga failing at each step in turn compensates exactly the completed steps.
 
 **Explain:** Why is it full jitter (`[0, ceiling)`) and not `ceiling ± 10%`, and why retry at only one layer?
+
+**If you get stuck:** section 3 of the notes has the retry loop and the saga runner; the work here is
+making them testable. Inject the wait as a function with the same shape as `time.After`, so the
+`select` on `ctx.Done()` stays in your code and a test can record each wait instead of sleeping through
+it. Check that your permanent errors wrap `ErrPermanent` with `%w`.
 
 ### lab11-event-driven: Event-Driven Services (GO7 Lab 11)
 
@@ -102,3 +133,9 @@ lab11-event-driven/
 - [ ] `DESIGN.md`: a sequence diagram (text or Mermaid) of one order from POST to invoice, and the failure cases you handled: broker down, relay crash, duplicate delivery, poison message, saga step failure.
 
 **Explain** (top of `cmd/…/main.go`): Walk through what happens if the relay crashes after `js.Publish` succeeds but before its transaction commits. Which mechanisms make the final state correct?
+
+**If you get stuck:** build and test one service at a time, in the order of the tree (orders, relay,
+billing, checkout); each one's tests can pass before the next exists. Section 3 of the notes covers
+every pattern here. In the relay, the usual trap is selecting rows outside the transaction that marks
+them published, which lets two replicas pick the same rows. Write `DESIGN.md`'s failure cases as you
+build each piece, while you still remember where the process could stop.

@@ -5,7 +5,17 @@
 
 Run every command from the workbook root. Each task is a package with tests: `go test -race ./13-production-apis/<task>/...`.
 
+Do the drills in order before Project 4. Each is one layer of the project, small enough to get right
+on its own, and you'll reuse the code. None of the drills needs Docker. Project 4 needs Postgres only
+for its `PostgresStore` tests, which skip when `INVOICED_TEST_DSN` is unset, so run them with `-v`
+and check for `--- SKIP` before you count them as passing. Try each server by hand with `curl -i` as
+well: status lines and headers show mistakes that a check on the body alone misses. A score under 7
+comes with a short "Fix next" list: fix those points, save, and the task is marked again.
+
 ## 1. Predict → `answers.md`
+
+Each item is a default of slog, `net/http`, the rate limiter or base64 that decides what you'll see
+when a service misbehaves. Guess first, then run it: the wrong guesses are the defaults to remember.
 
 - **P1.** `slog.New(slog.NewTextHandler(os.Stdout, nil)).Debug("x")`: what is printed?
 - **P2.** A JSON handler (time dropped) logs `logger.Info("t", "d", 2*time.Second)`. What is the value of `"d"` in the output?
@@ -15,6 +25,9 @@ Run every command from the workbook root. Each task is a package with tests: `go
 - **P6.** A handler calls `w.WriteHeader(201)` and then `w.WriteHeader(500)`. What status does the client get, and what does the server log?
 
 ## 2. Break it → `_break/<name>/main.go`
+
+Most of these mistakes compile cleanly and fail only at run time, some only under load or during a
+deploy. Making each one happen on purpose teaches you its message, so you'll recognise it in a log.
 
 | Name | Make this happen |
 |------|------------------|
@@ -50,6 +63,13 @@ $ LOG_LEVEL=debug go run ./13-production-apis/d1-service-skeleton -addr :8080
 
 **Explain:** Why does `Shutdown` get a new `context.WithTimeout(context.Background(), …)` instead of the context that the signal cancelled?
 
+**If you get stuck:** section 1 of the notes has `run`, `loadConfig`, the logging middleware and the
+shutdown code, and `05-errors-packages-modules/d4-run-pattern` has the outer shape. The hard part of
+the test is knowing the port and when the server is ready. Either find a free port first and pass it
+with `-addr`, or have `run` log the address it actually bound and read it from `stdout`; then poll
+`/health` until it answers. If `run` returns `http: Server closed` after a clean stop, it is reporting
+the normal exit as a failure.
+
 ### d2-problems: strict JSON, validation, RFC 9457
 
 Folder: `13-production-apis/d2-problems/`
@@ -63,6 +83,13 @@ A `POST /v1/customers` and `GET /v1/customers/{id}` API over an in-memory map. E
 - [ ] Table-driven `httptest` tests check status, `Content-Type` and the `type`/`status` members for 201, 400 (bad JSON), 400 (unknown field), 413 or 400 (too large), 404, 422 and 500 (a fake store that fails).
 
 **Explain:** Why is the mapping from domain errors to status codes in the HTTP package, not in the domain package?
+
+**If you get stuck:** section 2 of the notes has `decodeJSON`, the `Problem` type and the error table.
+Write the adapter first: a function that takes a `func(w, r) error` handler and returns an
+`http.HandlerFunc`, and sends any returned error through your one mapping function. Every handler then
+stays short. Among the decode errors, `errors.AsType[*http.MaxBytesError]` picks out the body that
+was too large. If your tests see `text/plain` where they expect `application/problem+json`, check the
+order of `Header().Set` and `WriteHeader`.
 
 ### d3-auth: argon2id and JWT
 
@@ -79,6 +106,12 @@ Folder: `13-production-apis/d3-auth/`
 
 **Explain:** Why must password hashing be slow, while the JWT signature check can be fast?
 
+**If you get stuck:** section 3 of the notes has `hashPassword`, `parseToken` and the middleware. To
+verify, read the parameters and the salt back out of the stored string rather than using your
+constants, so old hashes still verify after you raise the cost. Let the
+token code take `now` as a parameter, and parse with `jwt.WithTimeFunc`, so the expiry test needs no
+sleeping. `key is of invalid type` means the key is a `string` rather than a `[]byte`.
+
 ### d4-ratelimit: per-client token buckets
 
 Folder: `13-production-apis/d4-ratelimit/`
@@ -92,6 +125,13 @@ A middleware `Limit(next http.Handler, perSecond float64, burst int) http.Handle
 - [ ] `go test -race` passes with 50 concurrent requests from 5 IPs.
 
 **Explain:** Four replicas of this service sit behind a load balancer. What limit does one client really get, and what would you change?
+
+**If you get stuck:** section 4 of the notes, Rate limits, has the `Reserve` and `Retry-After` shape.
+Keep a small struct per IP (the limiter and when it was last seen) in a map behind a mutex, keyed by
+the host part of `r.RemoteAddr`. For deterministic tests, have `Limit` call an unexported constructor
+that also takes a clock function. The trap is that a reservation's `Delay` and `Cancel` read the real
+clock; their `DelayFrom` and `CancelAt` forms take your `now`, and "one second later" is then
+`now.Add(time.Second)`.
 
 ### p4-rest-api: Production REST API (GO7 Project 4)
 
@@ -126,6 +166,11 @@ Postgres tests read `INVOICED_TEST_DSN` and call `t.Skip` when it's unset, so `g
 - [ ] Table-driven tests for `ParseMoney` (including `"1.5"`, `"-0.01"`, `"abc"`), totals with rounding at .5, and `Validate`.
 - [ ] No `float64` in money code. The package imports only the standard library and knows nothing about HTTP or SQL.
 
+**If you get stuck:** this stage is units 1 and 5 again. Rounding half up in integer cents comes down
+to what you add before the integer division, as in `d4-money`; put the exact .5 cases in your table.
+Collect the field errors with `errors.Join` (unit 5, section 1) before you wrap them in
+`*ValidationError`.
+
 #### Stage 2 · `store/`: storage behind an interface
 
 ```go
@@ -148,6 +193,11 @@ uses optimistic locking: `UPDATE … WHERE id = $1 AND version = $2`, and zero r
 - [ ] Paging through everything with limit 7 visits each invoice exactly once, in order.
 - [ ] `Get` of an unknown ID wraps `ErrNotFound`. A stale version gives `ErrConflict`. A cancelled context returns `ctx.Err()`.
 
+**If you get stuck:** write `testStore` first and make `MemoryStore` pass it, then make
+`PostgresStore` pass the same suite. Contract tests are in unit 6, section 3, and the transaction and
+error mapping in unit 12, section 3. Returning a copy means copying the `Lines` slice too
+(`slices.Clone`), because copying a struct copies only the slice header, not the lines.
+
 #### Stage 3 · `httpapi/`: the HTTP layer
 
 | Method and path | Role | Success | Errors |
@@ -167,6 +217,11 @@ slog request logging, and panic recovery (500 with no stack in the body; the sta
 - [ ] Strict decoding (1 MiB cap, unknown fields rejected). `limit` defaults to 20 and must be 1–100. The cursor is opaque.
 - [ ] `httptest` tests cover every status in the table, the success and problem shapes, the request ID echo and panic recovery.
 
+**If you get stuck:** this is d2-problems plus pagination, and section 2 of the notes covers both.
+Build the router in one function that takes the store and the logger, so tests and `main` share it.
+Put the request ID into the request's context early in the middleware chain, before logging, so the
+logger and the problem writer can both read it.
+
 #### Stage 4 · `auth/`: users and roles
 
 `POST /v1/login` issues a 15-minute HS256 JWT. Users live in a `users` table (email, argon2id hash,
@@ -177,6 +232,11 @@ role), seeded by a migration with one admin whose password comes from `ADMIN_PAS
 - [ ] The rules from d3-auth hold (PHC strings, constant-time compare, pinned algorithm, the same 401 for unknown user and wrong password).
 - [ ] `/v1/login` is rate-limited per IP more strictly (5 a minute) than the rest of the API.
 
+**If you get stuck:** d3-auth did most of this, and section 3 of the notes has the middleware. Split it
+in two so each test checks one thing: one middleware turns a token into claims in the context (or
+401), the other reads the claims and checks the role (or 403). For the stricter login limit, wrap only
+that route in its own limiter.
+
 #### Stage 5 · Hardening and `openapi.yaml`
 
 **Done when:**
@@ -184,6 +244,11 @@ role), seeded by a migration with one admin whose password comes from `ADMIN_PAS
 - [ ] CORS allows only the origins in `CORS_ORIGINS` (comma-separated), answers preflights with 204, and sends `Vary: Origin`.
 - [ ] `openapi.yaml` (OpenAPI 3.1) documents every route, parameter, request/response schema and the Problem schema. It's embedded and served at `GET /openapi.yaml`.
 - [ ] A test parses `openapi.yaml` (any YAML library, or a JSON copy) and checks that every documented path and method is routed by your mux (no 404 or 405).
+
+**If you get stuck:** section 4 of the notes covers all four parts, and its "Order matters" paragraph
+shows where each middleware goes. Put CORS outside the mux, or preflights get the mux's 405. For the
+spec test, walk `paths` and their methods, fill each path parameter with a sample value, and send the
+request through your handler with `httptest`.
 
 #### Stage 6 · `cmd/invoiced/`: the server
 
@@ -193,6 +258,11 @@ role), seeded by a migration with one admin whose password comes from `ADMIN_PAS
 - [ ] An end-to-end test runs the whole service (memory store) through `run` and does login → create → list → void → void again (409).
 - [ ] `gofmt -l`, `go vet ./13-production-apis/p4-rest-api/...`, `staticcheck` and `go test -race ./13-production-apis/p4-rest-api/...` are clean.
 - [ ] `p4-rest-api/DESIGN.md`, one paragraph each: why the store is an interface; how errors map to statuses; how pagination stays stable; what you'd add before real traffic.
+
+**If you get stuck:** this is d1-service-skeleton with real dependencies. Choose the store from
+`-store` inside `run`, and close the pool only after `Shutdown` returns. In the end-to-end test, pass
+the environment through the `getenv` parameter, so the test sets `JWT_SECRET` and the other values
+without touching the real environment.
 
 Try it by hand:
 
@@ -205,5 +275,10 @@ curl -s "localhost:8080/v1/invoices?limit=1" -H "Authorization: Bearer $TOKEN" |
 ```
 
 **Explain** (in `cmd/invoiced/main.go`): Walk one `POST /v1/invoices` with an invalid body through every middleware and layer. Which component produces the final response, and what does the log line contain?
+
+**If you get stuck:** get each stage marked before you start the next; a stage that passes is a
+foundation you won't have to dig up later. For the Explain, send one invalid request in a test whose
+logger writes to a `bytes.Buffer`, then read the response and the buffer side by side with your
+middleware order in front of you.
 
 **Stretch (optional):** an idempotency key on `POST /v1/invoices` (`Idempotency-Key` header; replaying it returns the first response; see unit 15); generate the server interface from `openapi.yaml` with `oapi-codegen` and compare.

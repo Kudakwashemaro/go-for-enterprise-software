@@ -7,7 +7,30 @@
 | | |
 |-|-|
 | **GO7 topics** | Protocol Buffers and buf · gRPC services: unary, streaming, interceptors, deadlines · gRPC-Gateway, REST interop and API versioning |
-| **Practice** | [README.md](README.md): 2 drills, Lab 10 (gRPC), HW 5 (A gRPC Service) |
+| **Practice** | [README.md](README.md): 1 drill, Lab 10 (gRPC), HW 5 (A gRPC Service) |
+
+## Before you start
+
+You bring most of what you need from [unit 13](../13-production-apis/NOTES.md): config, slog, graceful
+shutdown, and one place that maps domain errors to responses. A gRPC server keeps that shape and changes
+only the transport. Deadlines ride on the contexts from [unit 7's section on context](../07-concurrency-1/NOTES.md#4-context),
+and streaming code uses the goroutines and channels of units 7 and 8.
+
+The hard part of this unit isn't gRPC's API. It's the moving parts around it: a `.proto` file, a buf
+config, generated code and your Go program, which must all agree. When one of them is out of date, the
+error shows up somewhere else, often as a compile error in code you didn't write. Once "edit the proto,
+`buf generate`, build" is a habit, you get something JSON rarely gives you: a contract the compiler
+checks on both sides, and a CI step that refuses changes that would break clients already running.
+
+A good way through:
+
+1. Watch the ★ videos. Johan Brandhorst's long talk covers buf, the generated code and the gateway in
+   one sitting.
+2. Read the notes with a scratch buf module open. `buf`, the `protoc-gen-*` plugins and `grpcurl` are
+   installed in `~/go/bin`; check that `buf --version` prints a version before you start.
+3. After every `.proto` edit, run `buf lint` and `buf generate` before you touch Go code. Most of the
+   confusing errors in this unit come from skipping that step.
+4. Answer Check yourself without looking, then start the [practice](README.md).
 
 ## Watch
 
@@ -32,8 +55,12 @@
 
 ## 1. Protocol Buffers and buf
 
-**Why gRPC.** JSON over HTTP/1.1 is easy to read and easy to break: field names drift, types are
-guessed, and every client hand-writes its own structs. gRPC starts from a *contract*, a `.proto` file,
+Every gRPC API starts as a `.proto` file, and the choices you make in it last as long as the API does.
+This section covers the file, the buf tool that turns it into Go, and the rules that keep old clients
+working when the file changes.
+
+**Why gRPC.** JSON over HTTP/1.1 is readable, but nothing holds it together: field names drift, types
+are guessed, and every client hand-writes its own structs. gRPC starts from a *contract*, a `.proto` file,
 and generates the client and server code in every language. Messages are binary protobuf (smaller
 and faster than JSON), over HTTP/2 (multiplexed, with streaming both ways). Use it between services
 you control. Keep JSON/REST at the edge for browsers and third parties (section 3 gives you both from
@@ -82,7 +109,9 @@ The rules that matter:
   when they wrap a single field. You can then add fields later without changing the RPC.
 
 **buf** replaces raw `protoc` (which isn't installed here). It finds your protos, lints them, checks
-for breaking changes and runs the code generators. Two files at the module root:
+for breaking changes and runs the code generators, so one tool and two config files replace a long
+`protoc` command line. Two files sit at the module root, and you run buf from there (in the practice,
+that's the task folder):
 
 ```yaml
 # buf.yaml
@@ -131,18 +160,25 @@ proto/invoice/v1/invoice.proto:25:3:Field "3" with name "total_cents" on message
 
 **The generated Go.** Each message becomes a struct with exported fields (`Id`, `TotalCents`,
 `IssuedAt *timestamppb.Timestamp`) and nil-safe getters. `GetX()` on a nil message returns the zero
-value, so chains like `resp.GetInvoice().GetIssuedAt().AsTime()` never panic. Rules:
+value, so chains like `resp.GetInvoice().GetIssuedAt().AsTime()` never panic. The structs look plain,
+but they carry hidden internal state, which is where the first two rules come from:
 
 - Pass messages by pointer and never copy them by value: they hold internal state, and `go vet`'s copylocks check flags copies.
 - Compare with `proto.Equal`, clone with `proto.Clone`, not `==` or assignment.
 - JSON goes through `protojson`, not `encoding/json`: it knows `Timestamp` and `oneof`.
-- Commit `gen/` (so `go build` needs no buf), or generate it in CI. Pick one, and never edit it by hand.
+- Commit `gen/` (so `go build` needs no buf), or generate it in CI. Pick one, and never edit it by hand:
+  the next `buf generate` overwrites your change without a word.
 
 ## 2. gRPC services: unary, streaming, interceptors, deadlines
 
+This is where the contract becomes a running service. Most of the section is about what happens when
+things go wrong (an error, a client that gives up, a call that takes too long), because that is where
+gRPC differs most from the HTTP handlers of units 11 and 13.
+
 **The server** implements the generated interface. Embedding `UnimplementedInvoiceServiceServer` *by
 value* is required. Any RPC you haven't written yet then returns `Unimplemented`, and adding an RPC to
-the proto doesn't break your build:
+the proto doesn't break your build. Embed a pointer instead and the program still compiles, then panics
+with a nil pointer dereference inside `RegisterInvoiceServiceServer` at start-up:
 
 ```go
 // fragment: from a server verified on Go 1.27.1 (grpc v1.86)
@@ -165,7 +201,9 @@ func (s *server) GetInvoice(ctx context.Context, req *invoicev1.GetInvoiceReques
 ```
 
 **Errors are status codes.** Return `status.Error(codes.X, msg)`. A plain `errors.New` reaches the
-client as `Unknown`. Map domain errors once, in the transport layer (as in unit 13):
+client as `Unknown`. Map domain errors once, in the transport layer (as in unit 13). When you choose a
+code, ask what the caller should do next: fix the request, try again later, or report a bug. The codes
+you'll use most:
 
 | Code | Use for | HTTP (via the gateway) |
 |------|---------|------------------------|
@@ -230,8 +268,9 @@ An auth check in the unary chain only covers unary RPCs, so streams need a strea
 That gap is a real bug in many services, and in the demo above.
 
 **The client.** `grpc.NewClient` creates a lazy connection (it dials on first use), and one connection
-is shared by all calls and goroutines. Every call gets a context, and the context carries both the
-metadata and the **deadline**:
+is shared by all calls and goroutines. Because it is lazy, `NewClient` returns no error even when
+nothing is listening; the first call fails instead, with `Unavailable`. Every call gets a context, and
+the context carries both the metadata and the **deadline**:
 
 ```go
 // fragment
@@ -274,9 +313,14 @@ left. Always set one: a gRPC call with no deadline can wait forever. When the cl
 passes, the client sees `DeadlineExceeded`, and the server sees its context cancelled (logged as
 `Canceled` above).
 
+Make the timeout context per call, right before the call. A context made with `WithTimeout` at the top
+of `main` and reused keeps counting down, so later calls fail with `DeadlineExceeded` for no reason you
+can see in the code that makes them.
+
 **Operating it.** Register the standard health service (`health.NewServer()`). Set it to
 `NOT_SERVING` before `GracefulStop()`, so load balancers drain you first. Register `reflection` so
-tools can discover your API:
+tools can discover your API. Without it, `grpcurl` can't list or call anything unless you hand it the
+`.proto` files:
 
 ```
 $ grpcurl -plaintext 127.0.0.1:50061 list
@@ -297,9 +341,14 @@ $ grpcurl -plaintext -H 'authorization: Bearer dev-token' -d '{"id":"INV-2"}' 12
 
 In production use TLS (`credentials.NewTLS`), not `insecure`. Inside a mesh the sidecar often does
 mTLS for you. For tests, `google.golang.org/grpc/test/bufconn` gives an in-memory listener, so tests
-need no ports.
+need no ports. Point the test client at `passthrough:///bufnet` and dial through the listener with
+`grpc.WithContextDialer`: `NewClient` resolves a bare name such as `bufnet` through DNS, and every call
+then fails with `Unavailable`.
 
 ## 3. gRPC-Gateway, REST interop and API versioning
+
+Browsers, partners and many existing tools speak REST and JSON, not gRPC. This section shows how to
+serve both from one `.proto` file, and how to keep changing that file once real clients depend on it.
 
 **gRPC-Gateway** generates a reverse proxy that turns REST/JSON into gRPC calls, so browsers and
 partners get REST while your services speak gRPC. Annotate each RPC with its HTTP mapping:
@@ -315,6 +364,10 @@ rpc CreateInvoice(CreateInvoiceRequest) returns (CreateInvoiceResponse) {
   option (google.api.http) = {post: "/v1/invoices" body: "*"};
 }
 ```
+
+`google/api/annotations.proto` comes from googleapis, which is why the `buf.yaml` in section 1 lists it
+under `deps`. Run `buf dep update` once after adding it; until then, buf stops at that import line with
+`imported file does not exist`.
 
 Add `protoc-gen-grpc-gateway` (and `protoc-gen-openapiv2`, which writes an OpenAPI document for free)
 to `buf.gen.yaml`. Then serve the proxy as an ordinary `http.Handler`:
@@ -376,6 +429,23 @@ handlers. It's a good alternative when you want gRPC contracts without the gatew
 - gRPC-Gateway gives REST and OpenAPI from the same proto. Watch int64-as-string and the error body shape.
 - Version by package (`v1`, `v2`), served side by side. Additive changes only within a version.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `undefined: invoicev1.CreateInvoiceRequest` (or any name you've newly added to the proto) | `gen/` is older than the `.proto`. Run `buf generate` in the task folder, then build again. | Section 1, buf |
+| `plugin protoc-gen-go: exec: "protoc-gen-go": executable file not found in $PATH` | `~/go/bin` isn't on this terminal's `PATH`, so buf can't run the local plugins. | Section 1, buf |
+| `imported file does not exist` on the `google/api/annotations.proto` line | googleapis is missing from `deps` in `buf.yaml`, or you haven't run `buf dep update` since adding it. | Section 3, gRPC-Gateway |
+| A nil pointer panic at start-up inside `Register…Server`, with `testEmbeddedByValue` in the trace | The server embeds `*UnimplementedInvoiceServiceServer`, a pointer. Embed it by value. | Section 2, The server |
+| `go vet`: `passes lock by value` or `copies lock value`, naming `protoimpl.MessageState` | A generated message was passed or copied by value. Use `*invoicev1.Invoice` everywhere. | Section 1, The generated Go |
+| A call fails with `code = Unavailable` | `connect: connection refused`: nothing listens at that address, and `NewClient` only finds out on the first call. A `dns:` lookup error in a `bufconn` test: the target needs `passthrough:///`. | Section 2, The client and Operating it |
+| `DeadlineExceeded` on calls that should be quick | The timeout context was made once and reused, so its clock was already running; or the handler blocks without watching its `ctx`. | Section 2, Deadlines propagate |
+| `Failed to list services: server does not support the reflection API` from grpcurl | The server never called `reflection.Register`. | Section 2, Operating it |
+
+Still stuck? Reread the section the table points to, then the matching guide in the reading list (the
+gRPC guides on deadlines and status codes answer most run-time puzzles). In the VS Code panel, `/hint`
+followed by the task name gives you one hint at a time, never the answer.
+
 ## Check yourself
 
 1. You remove the `customer` field and later add `string region = 2;`. What happens to old clients that still send `customer`?
@@ -387,11 +457,11 @@ handlers. It's a good alternative when you want gRPC contracts without the gatew
 
 <details><summary>Answers</summary>
 
-1. The server decodes their field 2 bytes as `region`: silent data corruption. Reserve deleted numbers and names, and `buf breaking` would have failed the change.
-2. So that fields can be added to the request or response later without changing the RPC's signature, which would be a breaking change.
-3. `Unknown`, with the message text. Return `status.Error(codes.NotFound, "invoice not found")`, mapping the domain error in one place.
-4. At most about 0.5 s: the remaining deadline propagates through the context.
-5. protojson encodes 64-bit integers as strings because JavaScript numbers can't represent every int64 exactly.
-6. Adding a field and renaming a field are wire-safe (renaming does break JSON and generated code, so treat it with care). Adding an enum value is safe if clients handle unknown values. `int32` → `int64` is wire-compatible for small values but is flagged by `buf breaking` (FILE) and changes generated code, so don't.
+1. The server decodes their field 2 bytes as `region`: silent data corruption. Reserve deleted numbers and names, and `buf breaking` would have failed the change. (Section 1, the rules that matter.)
+2. So that fields can be added to the request or response later without changing the RPC's signature, which would be a breaking change. (Section 1, the rules that matter.)
+3. `Unknown`, with the message text. Return `status.Error(codes.NotFound, "invoice not found")`, mapping the domain error in one place. (Section 2, Errors are status codes.)
+4. At most about 0.5 s: the remaining deadline propagates through the context. (Section 2, Deadlines propagate.)
+5. protojson encodes 64-bit integers as strings because JavaScript numbers can't represent every int64 exactly. (Section 3, Things to notice.)
+6. Adding a field and renaming a field are wire-safe (renaming does break JSON and generated code, so treat it with care). Adding an enum value is safe if clients handle unknown values. `int32` → `int64` is wire-compatible for small values but is flagged by `buf breaking` (FILE) and changes generated code, so don't. (Section 3, Versioning.)
 
 </details>

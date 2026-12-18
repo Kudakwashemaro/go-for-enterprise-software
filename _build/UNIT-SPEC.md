@@ -36,6 +36,10 @@ Don't create task folders; the learner creates `NN-name/<task>/main.go` when the
 | **Spec** | chapter names (units 0–9; omit later) |
 | **Practice** | [README.md](README.md): N drills, Lab N, HW N, Project N … |
 
+## Before you start
+What you bring from earlier units (linked), what this unit is hard about and why it pays off,
+and a way through it.
+
 ## Watch
 
 | | Video | Who | Length |
@@ -56,8 +60,12 @@ Don't create task folders; the learner creates `NN-name/<task>/main.go` when the
 ## Key points
 6–10 bullets.
 
+## If you get stuck
+| What you see | What it usually means | Where to look |   (5–8 rows, then where to turn next)
+
 ## Check yourself
-4–6 short questions. Answers in a <details> block at the end of the section.
+4–6 short questions. Answers in a <details> block at the end of the section; each answer names
+the section to reread.
 ```
 
 Writing rules for the sections:
@@ -69,10 +77,46 @@ Writing rules for the sections:
   modules: build them in a scratch module with `go get` (proxy works); if that's impossible, mark `// sketch`.
 - Keep snippets ≤ 25 lines. Prefer the standard library.
 - Go naming is MixedCaps. Formatting is gofmt's.
-- Write plainly, for a programmer new to Go who knows another language.
+- Write in the course voice: see "Voice and guidance" below.
 - Use Go 1.27 features where they're the current idiom (range-over-func, `errors.AsType`, `new(expr)`,
   `slices`/`maps`, `for range n`, ServeMux patterns, `testing/synctest`, `t.Context()`, `b.Loop()`); check each one compiles.
 - Size target: 250–450 lines of Markdown per NOTES.md. Units with 5+ topics can go to 550.
+
+## Voice and guidance
+
+The reader is a programmer new to Go, working alone. Each unit should get them through without a
+teacher in the room. Write the way a patient senior colleague explains things at their desk: plainly,
+with the reasons, and with an eye on where the reader will go wrong.
+
+- **Talk to the reader.** Use "you". Use "let's" only while walking through code together.
+- **Start with why.** Open each numbered section with one or two sentences on the problem the topic
+  solves or why it matters at work, then the rules.
+- **Give the reason with the rule.** Not only "unused imports are errors", but why Go chose that.
+- **Name the stumbling points.** When something trips up most newcomers, say so and show what it looks
+  like: the exact compiler message or the wrong output. A note for readers coming from Java, Python or
+  JavaScript is welcome where Go surprises them.
+- **Expect mistakes and say what to do next.** A wrong prediction, a failing test or a score under 7 is
+  part of learning; the notes say how to recover, not that it's fine.
+- **Connect the units.** Say which earlier unit an idea builds on and where it comes back.
+- **No padding.** Every added sentence must help the reader do or understand something. Avoid "simply",
+  "just", "easy", "obviously", "of course", "In this section we will", and exclamation marks.
+- **Short paragraphs** of two to four sentences. A bulleted list of facts is fine; add a sentence that
+  ties it together when the list needs one.
+- **Keep the substance.** Tone changes the words around the facts, code, output blocks, links, tables
+  and task requirements, not those things themselves.
+
+Two sections carry the guidance in every NOTES.md. `## Before you start` follows the header table:
+what the reader needs from earlier units (with links to the sections), which part of this unit is
+hardest and why it is worth it, and a way through (the ★ videos, the notes with a playground open,
+Check yourself, then practice). `## If you get stuck` follows Key points: a table of the unit's common
+failures, each with the real message or symptom, the usual cause and the section to reread, then a
+line on where to turn next (`/hint`, the reading list, the spec section).
+
+Each practice README.md opens with a short paragraph on how to work through the page for this unit
+(what to start first, which check to run every time, what a score under 7 means). The Predict and
+Break it sections each say in one sentence why the exercise is worth doing. Every Build task ends
+with **If you get stuck:**, following the hint ladder's first two rungs only: the concept and where
+it is explained, and the shape of the approach or the common trap.
 
 ## README.md (practice)
 
@@ -97,6 +141,8 @@ scratchpad if the output is non-trivial; never leave a solution in the workbook)
 **Done when:**
 - [ ] checkable points
 **Explain** (comment at the top of main.go): one question.
+**If you get stuck:** one to three pointers: the concept and the notes section that explains it,
+the trap most people fall into. Never the solution.
 
 … drills, then the GO7 lab (`labN-name`), homework (`hwN-name`), the exercise (`exN-name`,
 same Done-when style), and projects (`pN-name`, in stages, each stage with its own Done when).

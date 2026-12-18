@@ -5,9 +5,21 @@
 From this unit on, **every task has `_test.go` files**, and the marker runs `go test` on each one.
 Run commands from the workbook root.
 
+Work through the page in order. Each drill practises one part of the notes: d1 section 1, d2 fuzzing
+from section 2, d3 to d5 the tools in section 3. Write the tests as you write the code, not afterwards,
+and run `go test` on the task folder every time you save. HW 3 is a whole test suite for one program,
+so it's the best rehearsal for the midterm. A mark under 7 on any of these comes with a short "Fix next"
+list: work through it, save, and the task is marked again.
+
+The midterm comes last and works differently. It covers units 0–6, you do it alone without hints, and
+it has its own marking split, written under its heading. Before you open it, go through the review table
+in section 4 of the notes and revisit any unit you're unsure of.
+
 ## 1. Predict → `answers.md`
 
-Write `06-testing/answers.md`: your prediction first, then what actually happened. Put each snippet in
+Testing has conventions you can't see in the code, such as what stops a test, what gets cached and what
+counts as covered, so predicting first shows you which ones you've really taken in. Write
+`06-testing/answers.md`: your prediction first, then what actually happened. Put each snippet in
 `playground/` to check it.
 
 - **P1.** What does `go test` print for this test, and how many failure lines?
@@ -27,7 +39,9 @@ Write `06-testing/answers.md`: your prediction first, then what actually happene
 
 ## 2. Break it → `_break/<name>/x_test.go`
 
-Make each one happen, and paste the exact message (from `go test` or `go vet`) into `answers.md`.
+Each of these either stops `go test` with a message you'll want to recognise, or, in the goroutine case,
+hangs without telling you why, so it pays to have met them on purpose. Make each one happen, and paste the
+exact message (from `go test` or `go vet`) into `answers.md`.
 
 | Name | Make this happen |
 |------|------------------|
@@ -62,6 +76,12 @@ Wrap("The quick brown fox jumps over the lazy dog", 4)
 
 **Explain** (comment at the top of wrap.go): Why is `package wrap_test` a better home for the example than `package wrap`?
 
+**If you get stuck:** section 1 of the notes has the table-test shape and examples, and section 2 shows
+how to read a coverage report. Write the table first, working out each expected slice by hand from the
+Done-when list, then write `Wrap` until it passes. Two traps: the exact-fit case, where the space between
+words counts towards the width, and `slices.Equal`, which treats a nil slice and an empty one as equal,
+so it can't tell you whether the empty cases really return nil.
+
 ### d2-rle-fuzz: let the fuzzer find your bug
 
 Folder: `06-testing/d2-rle-fuzz/` (package `rle`)
@@ -77,6 +97,12 @@ the obvious format, a count then the character (`"aaab"` → `"3a1b"`). Then wri
 - [ ] `go test -fuzz=FuzzRoundTrip -fuzztime=30s` and the same for `FuzzDecode` find nothing, and `len(Encode(strings.Repeat("a", 100))) < 10`.
 
 **Explain:** Which input did the fuzzer find first, and why could no table you'd have written by hand be relied on to contain it?
+
+**If you get stuck:** section 2 of the notes, Fuzzing, covers properties, seeds and the saved corpus.
+Write the obvious format first on purpose, as the task says, and let the fuzzer break it; read the
+failing input it saves before you change anything. Run one target at a time,
+`go test -fuzz=FuzzRoundTrip ./06-testing/d2-rle-fuzz`, because a pattern that matches both fuzz tests
+won't run.
 
 ### d3-fakes: checkout with fakes, not mocks
 
@@ -96,6 +122,11 @@ Folder: `06-testing/d3-fakes/` (package `checkout`)
 - [ ] A shared helper such as `assertStock(t, inv, sku, want)` calls `t.Helper()`.
 
 **Explain:** A mock that expects `Release` to be called exactly twice would also catch the decline bug. Why is the fake still the better test?
+
+**If you get stuck:** section 3 of the notes covers fakes, the contract test and `t.Helper()`. Write the
+fakes and the contract test first, so you trust the fake before you use it to test `Checkout`. Then
+write one test per outcome and check what the fakes hold afterwards (stock levels, charges), not which
+methods were called. Test an out-of-stock line that isn't the first one, so there's something to release.
 
 ### d4-golden: a report checked by golden files
 
@@ -126,6 +157,11 @@ W-03   washers          40  REORDER
 
 **Explain:** What does a reviewer see in a pull request that changes the report format, and why is that better than a failing `strings.Contains` assertion?
 
+**If you get stuck:** section 3 of the notes, Golden files, has the pattern and its two traps. Get
+`render` right for `basic.csv` by eye first, then run with `-update` once, read every golden file it
+wrote, and only then trust the comparison. Name each golden file after its CSV file rather than
+`t.Name()`, and pass `-update` to this package alone.
+
 ### d5-synctest: retries in fake time
 
 Folder: `06-testing/d5-synctest/` (package `retry`)
@@ -142,6 +178,11 @@ returns `after N attempts: <last error>`, wrapping the last error.
 - [ ] `go test -race` is clean.
 
 **Explain:** Inside the bubble, what makes the fake clock move forward, and why would a goroutine blocked on a network read stop it from moving?
+
+**If you get stuck:** section 3 of the notes, Testing time with `testing/synctest`, has a worked example.
+The wait between attempts must end early when `ctx` is cancelled, which `time.Sleep` can't do; a
+`select` on `ctx.Done()` and a timer is the usual shape, and unit 7 covers both in depth. Wrap the last
+error with `%w`, so a caller can still find it with `errors.Is` (unit 5).
 
 ### hw3-csvstats: Testing in Depth (GO7 HW 3)
 
@@ -178,6 +219,12 @@ The homework is the test suite. **Done when:**
 - [ ] **Hygiene:** `go test -race -shuffle=on -count=3 ./06-testing/hw3-csvstats/...` passes, and there are no sleeps and no writes outside `t.TempDir()`.
 
 **Explain:** Draw the test pyramid of your suite: how many tests at each level, and what is each level for?
+
+**If you get stuck:** this uses every section of the notes; acceptance tests and `TestMain` are at the
+end of section 3. Keep the logic in the `csvstats` package behind a function that takes an `io.Reader`
+and an `io.Writer`, so the unit, example, fuzz and golden tests all call it directly and only the
+acceptance tests need the binary. If `-shuffle=on -count=3` fails where a single run passes, two tests
+share something: a package-level variable, or a file outside `t.TempDir()`.
 
 ### midterm: units 0–6 take-home
 
@@ -230,3 +277,7 @@ code line where it helps:
 6. Fake or mock for a payment gateway in a unit test? Defend your choice. (unit 6)
 
 **Explain** (Part A, top of main.go): Why is `run` written to take `args`, `stdout` and `stderr` instead of using `os.Args` and `os.Stdout` directly?
+
+**If you get stuck:** this is a test, so there are no hints. Go back to the units instead: Part A draws
+mostly on units 5 and 6, and each Part B question names its unit. The review table in section 4 of this
+unit's notes lists what each unit expects you to be able to do.

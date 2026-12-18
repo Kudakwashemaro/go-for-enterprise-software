@@ -10,7 +10,19 @@
 A kind cluster: `kind create cluster --name go7`, and `kind delete cluster --name go7` when you're done
 for the day. It uses about 1.5 GB of RAM. Every task here builds on one small service, so do them in order.
 
+The three drills need only Go; the lab and the homework need Docker and the cluster. Before those, check
+the layers from the bottom up: `docker ps` answers, `kind get clusters` lists `go7`, and
+`kubectl get nodes` shows its node `Ready`. After every Go change, run `go vet` and `go test -race` on
+the task. After every image change, rebuild and load it again with `--name go7` (the notes' examples
+use a cluster called `dev`), then either give the image a new tag or run `kubectl rollout restart`:
+loading a new image under the same tag changes nothing in the Deployment, so no pod restarts. A score
+under 7 comes with a short "Fix next" list: fix those points, save, and the task is marked again.
+
 ## 1. Predict → `answers.md`
+
+Each item is a default you'd otherwise find out about in production: what's missing from the image, how
+the runtime sizes itself, what the linker and the libraries do on their own. Write your prediction
+first, then what actually happened.
 
 - **P1.** An image is built `FROM gcr.io/distroless/static-debian12:nonroot`. You run `docker exec -it <ctr> sh`. What happens?
 - **P2.** A program prints `runtime.GOMAXPROCS(0)` on Go 1.27. On a machine with 4 CPUs, what does it print under `docker run --cpus=0.5`, `--cpus=1.5` and `--cpus=3`?
@@ -20,6 +32,10 @@ for the day. It uses about 1.5 GB of RAM. Every task here builds on one small se
 - **P6.** With `GOMEMLIMIT=60MiB`, what does `debug.SetMemoryLimit(-1)` return?
 
 ## 2. Break it → `_break/<name>/`
+
+The last two of these happen only inside a cluster, and the cluster reports them as pod events and
+restart counts rather than as errors in your terminal; causing them on purpose teaches you where to
+look when they happen by accident.
 
 | Name | Make this happen |
 |------|------------------|
@@ -53,6 +69,11 @@ An HTTP service with:
 
 **Explain:** Why fail readiness and wait before calling `Shutdown`, instead of calling it as soon as `SIGTERM` arrives?
 
+**If you get stuck:** section 2 of the notes (Graceful shutdown) has the order of the steps, and unit
+13 has the `run()` shape. Keep the ready flag in an `atomic.Bool` that the `/readyz` handler reads, so a
+test can flip it without starting a real server. To watch the drain by hand, run the program, send
+`kill -TERM <pid>` from a second terminal, and `curl` `/readyz` while it waits.
+
 ### d2-red-metrics: RED metrics middleware
 
 Folder: `16-cloud-native/d2-red-metrics/` (a package `metrics` plus a small `main.go` demo, or put it in d1 and say so)
@@ -70,6 +91,11 @@ To capture the status code, wrap the `ResponseWriter` in a small struct that rec
 - [ ] Metrics are registered on a registry you pass in, not on the global default (so tests don't collide).
 
 **Explain:** Why must `route` be the pattern and not `r.URL.Path`? What happens to Prometheus if you use the path?
+
+**If you get stuck:** section 3 of the notes covers names, labels and cardinality. Two traps: when the
+middleware wraps the whole mux, `r.Pattern` is still empty before `next.ServeHTTP` runs, so read it
+afterwards; and a handler that only calls `Write` never calls `WriteHeader`, so start your recorded
+code at 200 rather than 0.
 
 ### d3-hctl: a Cobra CLI with tests
 
@@ -93,6 +119,11 @@ Error: 1 of 2 not ready
 - [ ] Clean tooling; tests pass.
 
 **Explain:** Why write to `cmd.OutOrStdout()` instead of `os.Stdout`?
+
+**If you get stuck:** section 4 of the notes (CLIs with Cobra) has the command shape and the calls a
+test needs. Build a fresh root command in every test with `newRootCmd()`: flags parsed by one test stay
+set on a shared command. For the "closed" service, start an `httptest` server and close it before the
+check runs; its URL then refuses connections.
 
 ### lab12-ship: Containers, Observability and CI (GO7 Lab 12)
 
@@ -120,6 +151,12 @@ Keep a `LAB.md` with each command you ran and its real output (trimmed).
 - [ ] `LAB.md` shows `govulncheck` output and says what you'd do about each finding.
 
 **Explain** (in `LAB.md`): Trace one request from `curl` to log line: which component did what (Service, kube-proxy/endpoints, readiness, your handler, the metric, the span)?
+
+**If you get stuck:** take the stages in order and finish each before starting the next; sections 1 to
+4 of the notes match stages A to D, and `LAB.md` is far easier to write as you go. In stage C, when a pod
+isn't `Running` with `1/1` ready, work down the notes' If you get stuck table: `kubectl describe pod`
+first, then `kubectl logs`. The zero-failures rollout rests on d1's shutdown order and on a grace period
+longer than the drain plus the shutdown timeout.
 
 ### hw6-k8s-tooling: Kubernetes Tooling (GO7 HW 6)
 
@@ -151,3 +188,10 @@ named Deployment's pod-template annotation `reload.example.com/config-hash`, so 
 **Stretch (optional):** scaffold a `Greeter` CRD with Kubebuilder (`spec.message`, `spec.replicas`) whose controller owns a Deployment and reports `status.readyReplicas`, tested with envtest.
 
 **Explain** (in `NOTES-HW6.md`): Your reconciler is triggered twice for one ConfigMap edit, and once more an hour later with no edit at all. Why is that fine, and what in your code makes it fine?
+
+**If you get stuck:** in Part A, `spec.replicas` is a pointer and nil means 1; the fake clientset
+doesn't fill in defaults, so the `replicas: nil` case panics if you dereference it unchecked. Test the
+logic against the fake before you write any Cobra code. For Part B, section 5 of the notes has a
+reconciler that does most of this job; the work is in the tests and the deployment. If the controller's
+logs say its service account is forbidden from listing or watching something, the RBAC markers, the
+generated ClusterRole or your binding is missing that resource.

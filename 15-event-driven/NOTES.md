@@ -9,6 +9,28 @@
 | **GO7 topics** | Event-driven architecture and NATS JetStream · Kafka with franz-go: partitions, consumer groups, ordering · Reliability: outbox, idempotency, retries, sagas |
 | **Practice** | [README.md](README.md): 3 drills, Lab 11 (Event-Driven Services) |
 
+## Before you start
+
+This unit leans on three earlier ones. The outbox and the idempotent consumer are ordinary database
+transactions with one extra insert, so have [unit 12's section on transactions](../12-data-layer/NOTES.md#3-transactions-repositories-and-caching-with-redis)
+fresh in mind. Unit 14's rules for changing a proto apply to event payloads too. And every consumer
+loop is built from the contexts, goroutines and `select` of units 7 and 8.
+
+What makes this unit hard is that the bugs are about timing, not syntax: a message arrives twice, a
+crash lands between two writes, a consumer restarts and replays work it had already done. Each fix is
+small, but you have to picture the failure before the fix makes sense. That habit is what this unit
+builds, and it's what separates a demo from a service you'd trust with payments.
+
+A good way through:
+
+1. Watch the ★ videos: JetStream first, then the outbox, then idempotency keys.
+2. Read the notes with a broker to hand. The practice page has `docker run` lines for NATS (with
+   `-js`), Kafka and Postgres. For the Go side alone you need no Docker: the embedded NATS server and
+   franz-go's `kfake` run inside a test.
+3. For each pattern in section 3, stop at every line and ask "what if the process dies right here?".
+   Your answers are the start of the lab's `DESIGN.md`.
+4. Answer Check yourself without looking, then start the [practice](README.md).
+
 ## Watch
 
 | | Video | Who | Length |
@@ -32,6 +54,10 @@
 
 ## 1. Event-driven architecture and NATS JetStream
 
+Direct calls tie services together: when one is slow or down, everything that calls it is too. Events
+loosen that tie. This section covers when the trade is worth it, and how NATS JetStream stores and
+delivers events so that a consumer that was down can catch up.
+
 **Calls versus events.** In unit 14 the order service *calls* billing: if billing is down, ordering
 fails, and the caller waits for every downstream step. With events, the order service records a
 fact, `orders.created`, and publishes it. Billing, shipping and analytics each react in their own time.
@@ -42,14 +68,19 @@ down catches up later) and smoother load. The costs:
 - *Harder debugging:* follow one ID through the logs (unit 16's tracing helps).
 - *Reliability is now your problem:* section 3.
 
+None of these is a reason to avoid events, but each one needs a plan before you start, not after the
+first incident.
+
 Name events in the past tense (`order.created`, `payment.failed`). Commands are imperative
 (`billing.charge`) and have exactly one handler. Give every event an envelope: a unique `id`, a `type`,
 `occurred_at`, the `source`, and a schema version. CloudEvents is the standard shape. Treat the payload
 like an API (unit 14's rules): add fields, never change their meaning.
 
 **Delivery guarantees.** Brokers offer *at-most-once* (fire and forget, may lose) or *at-least-once*
-(retry until acked, may duplicate). "Exactly once" end to end is at-least-once delivery plus an
-**idempotent consumer** (section 3). Design every consumer to receive the same message twice.
+(retry until acked, may duplicate). A broker can't promise exactly-once on its own: if the ack is lost
+after your handler has done its work, the broker can't tell that apart from a handler that crashed, so
+it delivers again. "Exactly once" end to end is at-least-once delivery plus an **idempotent consumer**
+(section 3). Design every consumer to receive the same message twice.
 
 **NATS** is one small server (run `nats:latest` in Docker with `-js`). Core NATS is fire-and-forget
 pub/sub on *subjects* with wildcards (`orders.*` matches one token, `orders.>` one or more), plus
@@ -96,6 +127,10 @@ handled for you) or `Fetch` batches. With `AckExplicitPolicy`, each message must
 | `msg.Term()` | never redeliver (poison message) |
 | *(no answer)* | after `AckWait`, redeliver: a crashed consumer loses nothing |
 
+That last row cuts both ways. A handler that takes longer than `AckWait` looks dead to the server, so
+the message goes out again, to this worker or another, while the first copy is still being handled.
+Call `InProgress()` during long work, or raise `AckWait`.
+
 ```go
 // fragment
 cons, err := js.CreateOrUpdateConsumer(ctx, "ORDERS", jetstream.ConsumerConfig{
@@ -128,15 +163,25 @@ failed    seq=2 try=3: cannot parse order (to DLQ)
 consumer: delivered=2 ack_floor=2 pending=0
 ```
 
+The `3` in the handler and `MaxDeliver: 3` must agree, so keep them in one constant. If `MaxDeliver`
+is lower, the server stops delivering before the handler's dead-letter branch ever runs, and the poison
+message is left in the stream, never acked and never dead-lettered.
+
 A **dead-letter queue** keeps one poison message from blocking or burning retries forever. JetStream
 has no built-in DLQ. Republish to a `dlq.>` subject captured by its own stream (as above), or
 subscribe to the advisory `$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.ORDERS.billing`. Alert on DLQ
 depth, and build a small tool to inspect and replay DLQ messages after a fix.
 
 For tests you can run NATS *inside* the test process: `github.com/nats-io/nats-server/v2/server`
-starts an embedded server with JetStream on a temp directory, with no Docker needed.
+starts an embedded server with JetStream on a temp directory, with no Docker needed. Start it, then wait
+for `ReadyForConnections` before the test connects; a test that connects too early fails now and then,
+which is worse than failing every time.
 
 ## 2. Kafka with franz-go: partitions, consumer groups, ordering
+
+Kafka is the other broker you'll meet at work, often as a company's central event log. Its model differs
+from JetStream's (a log you read by position, not messages you ack one by one), and that difference
+decides how you get ordering and how far you can scale consumers.
 
 **Kafka** is a distributed, replicated *log*. A topic is split into **partitions**. Each partition is an
 append-only sequence of records numbered by **offset**, kept for a retention period whether or not
@@ -213,6 +258,11 @@ before processing gives at-most-once, which loses work on a crash. Kafka has no 
 failing record is retried in place (which blocks its partition), or moved to a retry topic, then a
 dead-letter topic.
 
+Committed offsets also explain a puzzle you'll meet while testing by hand. The "start at the
+beginning" option applies only to a partition the group has never committed. Run the same group again
+and it resumes after its last commit, so with nothing new produced it reads nothing. Use a new group
+ID when you want to start over.
+
 **NATS JetStream or Kafka?**
 
 | | NATS JetStream | Kafka |
@@ -225,6 +275,10 @@ dead-letter topic.
 | Typical use | service messaging, work queues, edge | event backbone, analytics, change data capture |
 
 ## 3. Reliability: outbox, idempotency, retries, sagas
+
+Brokers deliver at least once, a process can die between any two lines, and a request can time out
+after the other side already acted. This section is the toolkit for staying correct anyway. Each
+pattern closes one specific gap, so read each one asking which failure it handles.
 
 **The dual-write problem.** A handler that saves an order and then publishes `orders.created` writes
 to two systems. If the publish fails after the commit, the order exists and billing never hears of it.
@@ -253,7 +307,9 @@ func placeOrder(ctx context.Context, db *pgxpool.Pool, customer string, total in
 ```
 
 The relay selects `… WHERE published_at IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED`.
-`SKIP LOCKED` lets several relay replicas share the work without double-sending. The relay publishes
+`SKIP LOCKED` lets several relay replicas share the work without double-sending. That only works if the
+select, the publish and the update run inside one transaction: row locks last as long as the
+transaction does, so a select run on its own releases them at once. The relay publishes
 each row with `WithMsgID("outbox-<id>")` and sets `published_at`. If it crashes after publishing but
 before committing, it publishes the row again later, and the broker's de-duplication (or the consumer's
 idempotency) absorbs the repeat. The outbox therefore gives at-least-once delivery, never zero:
@@ -289,6 +345,9 @@ redeliver outbox-1 applied=false err=<nil>
 invoices: 2
 ```
 
+The ID must come from the message itself (the event's `id`, or the `Nats-Msg-Id`). A consumer that
+makes a fresh UUID on each delivery records a new ID every time, and the check never fires.
+
 Some effects are naturally idempotent (`UPSERT`, "set status to paid"). Others are not ("add 10 to the
 balance", "send an email"), and those need the table. **Idempotency keys** do the same for HTTP: the
 client sends `Idempotency-Key: <uuid>` on a `POST`. The server stores the key with a hash of the
@@ -298,7 +357,9 @@ same key gets 422, and a retry while the first request is still running gets 409
 **Retries with backoff and jitter.** Retry only *transient* errors (timeouts, 503, `Unavailable`),
 never permanent ones (validation, "card declined"). Wait longer each time, with a cap, so you don't
 hammer a struggling dependency. Randomise the wait (*full jitter*) so a thousand clients don't retry
-in lockstep. Stop on context cancellation, and cap the number of attempts:
+in lockstep. Stop on context cancellation, and cap the number of attempts. To mark an error permanent,
+wrap it with `%w`: with `%v` it becomes plain text, `errors.Is` can't find `ErrPermanent`, and a
+declined card is retried like a timeout:
 
 ```go
 // fragment
@@ -369,8 +430,8 @@ result: saga failed at book courier: no courier available
 ```
 
 - *Orchestration* (above): one coordinator tells each service what to do, usually by commands over the
-  broker. It persists the saga's state, so a crash resumes instead of forgetting. The flow is easy to see
-  and test.
+  broker. It persists the saga's state, so a crash resumes instead of forgetting. The whole flow sits in
+  one place, where you can read it and test it.
 - *Choreography:* each service reacts to the previous service's event (`stock.reserved` → billing
   charges → `payment.captured` → shipping books). There is no coordinator, but the flow is spread
   across services and harder to follow. It works for two or three steps.
@@ -388,6 +449,23 @@ result: saga failed at book courier: no courier available
 - Retry only transient errors, with capped exponential backoff, full jitter and an attempt limit, at one layer.
 - Sagas: local transactions plus compensations in reverse. Orchestrate anything longer than a few steps, and keep irreversible steps last.
 
+## If you get stuck
+
+| What you see | What it usually means | Where to look |
+|--------------|-----------------------|---------------|
+| `nats: no servers available for connection` | NATS isn't running at that address. Check `docker ps`, or in a test, wait for the embedded server's `ReadyForConnections`. | Section 1, NATS |
+| `js.Publish` fails with `nats: no response from stream` | No stream captures that subject (a typo, or the stream isn't created yet), or the server was started without `-js`. | Section 1, NATS |
+| The same message comes back again and again, `NumDelivered` climbing | The handler never acks, or works longer than `AckWait`. Ack every path, and call `InProgress()` during long work. | Section 1, Consuming |
+| A poison message never reaches the DLQ | The handler's delivery limit and the consumer's `MaxDeliver` disagree (or `MaxDeliver` is unset, which means unlimited). | Section 1, Consuming |
+| A Kafka consumer reads nothing on its second run | The group committed last time and resumes after its commits. The start offset only applies to partitions it never committed. | Section 2, Consumer groups |
+| Records you already processed come back after a restart or a rebalance | That's at-least-once working: they were processed but not yet committed. The consumer must absorb them. | Section 2, Consumer groups; section 3, Idempotent consumers |
+| Two invoices for one order after a redelivery | The processed-message insert ran outside the effect's transaction, or the ID wasn't taken from the message. | Section 3, Idempotent consumers |
+| A permanent error is retried until the attempts run out | It was wrapped with `%v`, not `%w`, so `errors.Is` can't see `ErrPermanent`. | Section 3, Retries with backoff and jitter |
+
+Still stuck? Reread the section the table points to, then the matching reading (the NATS consumer docs
+for acks and redelivery, Brandur Leach's article for idempotency). In the VS Code panel, `/hint`
+followed by the task name gives you one hint at a time, never the answer.
+
 ## Check yourself
 
 1. A handler commits the order and then calls `js.Publish`, which times out. What state is the system in, and how does the outbox prevent it?
@@ -399,11 +477,11 @@ result: saga failed at book courier: no courier available
 
 <details><summary>Answers</summary>
 
-1. The order exists, but nothing announced it, so billing never invoices. With the outbox, the event row commits with the order, and the relay keeps trying until it publishes.
-2. After `AckWait` it's redelivered (`NumDelivered` goes up). The consumer's idempotency check (the processed-message ID) makes the second run a no-op if the first had already committed its effect.
-3. Key by order ID, so all of one order's events land in one partition and stay in order. All 4 consumers are busy, with about 3 partitions each.
-4. Without jitter, every client that failed at the same moment retries at the same moment, which recreates the spike that caused the failure (a thundering herd).
-5. An email can't be taken back (a compensation can only send an apology), so irreversible steps go after every step that might fail.
-6. In the same database transaction as the effect, so "the effect happened" and "the message is marked processed" are atomic: neither can be true without the other.
+1. The order exists, but nothing announced it, so billing never invoices. With the outbox, the event row commits with the order, and the relay keeps trying until it publishes. (Section 3, The dual-write problem and Transactional outbox.)
+2. After `AckWait` it's redelivered (`NumDelivered` goes up). The consumer's idempotency check (the processed-message ID) makes the second run a no-op if the first had already committed its effect. (Section 1, Consuming; section 3, Idempotent consumers.)
+3. Key by order ID, so all of one order's events land in one partition and stay in order. All 4 consumers are busy, with about 3 partitions each. (Section 2, Keys decide partitions and Consumer groups.)
+4. Without jitter, every client that failed at the same moment retries at the same moment, which recreates the spike that caused the failure (a thundering herd). (Section 3, Retries with backoff and jitter.)
+5. An email can't be taken back (a compensation can only send an apology), so irreversible steps go after every step that might fail. (Section 3, Sagas.)
+6. In the same database transaction as the effect, so "the effect happened" and "the message is marked processed" are atomic: neither can be true without the other. (Section 3, Idempotent consumers.)
 
 </details>

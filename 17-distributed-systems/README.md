@@ -10,9 +10,18 @@ The official 6.5840 labs ([MapReduce](https://pdos.csail.mit.edu/6.824/labs/lab-
 MIT's own test harness. The tasks below follow the same ideas in our own framing, and you write the
 test harness yourself. Don't copy code from either.
 
+Work through the page in order: Predict and Break it, then d1 and d2, then Project 5 one stage at a
+time. d1 is Raft's RPC handling in miniature, and d2's checker is how you'll test the optional KV
+service, so neither is a detour. Before you save anything concurrent, run its tests with `-race` many
+times: one green run proves little here, because the bugs show up once in dozens of runs. When a run
+fails, keep its output and find the rule it breaks before you change code. A score under 7 comes with
+a short "Fix next" list: fix those points, run the tests many times again, and save.
+
 ## 1. Predict → `answers.md`
 
-Use the code in NOTES.md sections 4 and 5.
+Tracing Raft's rules by hand on small cases is the quickest way to find the parts of Figure 2 you've
+misread, and a misread rule is far harder to find once it's inside a running cluster. Use the code in
+NOTES.md sections 4 and 5.
 
 - **P1.** A peer at term 5 with `votedFor = -1` and last entry (index 4, term 5) receives `RequestVote{Term: 5, LastLogIndex: 9, LastLogTerm: 4}`. Granted?
 - **P2.** The same peer then receives `RequestVote{Term: 6, CandidateID: 2, LastLogIndex: 4, LastLogTerm: 5}`. Granted? What is the peer's `currentTerm` afterwards?
@@ -22,6 +31,10 @@ Use the code in NOTES.md sections 4 and 5.
 - **P6.** How many failed servers can a Raft cluster of 4 survive? Of 6? Why is an even-sized cluster a poor choice?
 
 ## 2. Break it → `_break/<name>/main.go`
+
+Each of these turns up in Project 5 sooner or later. Seeing the message now, in a small program where
+you know the cause, means you'll recognise it when it's buried in a long test log. Paste each exact
+message into `answers.md` under "Break it".
 
 | Name | Make this happen |
 |------|------------------|
@@ -53,6 +66,12 @@ A key/value server over `net/rpc` with `Get(key)`, `Put(key, value)` and `Append
 
 **Explain:** A clerk sends `Append` with seq 7, times out, and retries. Meanwhile the server ran the first copy. Walk through what the server does with the retry, and what would happen without the dedup table.
 
+**If you get stuck:** the scheme is at-most-once RPC, in section 2 of the notes (What failure does to
+RPC), and the timeout is the `callTimeout` fragment there. A retry must carry the same seq as the
+first attempt; a clerk that takes a new number for each try defeats the table. If an element appears
+twice, look for a handler that checks the table and applies the operation under two separate lock
+acquisitions, so two copies of one request both pass the check.
+
 ### d2-linearizable: a linearizability checker
 
 Folder: `17-distributed-systems/d2-linearizable/`
@@ -69,6 +88,11 @@ A history is a slice of operations on one register:
 - [ ] A test builds a history from your d1 server (record start/end with a shared atomic counter as the clock) and checks it.
 
 **Explain:** Why does "a get returns the latest put" not, by itself, define correctness when operations overlap in time?
+
+**If you get stuck:** the definition and the stale-read example are in section 5 of the notes
+(Linearizability). Most wrong answers come from checking only the register rule: rule (a) decides
+which operations are allowed to go next at each step of the search. Write the empty and sequential
+cases as tests first; they show you the recursion's base case and its simplest step.
 
 ### p5-mapreduce-raft: MapReduce and Raft (GO7 Project 5)
 
@@ -93,12 +117,22 @@ Folder: `17-distributed-systems/p5-mapreduce-raft/`, with packages `mr/`, `mrapp
   - a worker that crashes (exits mid-task) or stalls on purpose, switched on by an env var or option, doesn't change the output.
 - [ ] `go test -race` passes.
 
+**If you get stuck:** every rule this stage needs is in section 1 of the notes (How the real one
+runs). Build the coordinator's task table first and test it without RPC: which task to hand out, when
+a task counts as late, when `Done()` turns true. The usual trap is coordinator state read by RPC
+handlers on many goroutines without the one mutex; `-race` will name the lines.
+
 #### Stage 3: the simulated network
 
 - [ ] `simnet.Network` connects n in-process servers. `Call(from, to int, method string, args, reply any) bool` delivers by calling the target's handler on a new goroutine.
 - [ ] It deep-copies args and replies (gob round trip), so peers never share memory, as on a real network.
 - [ ] Switches: `Disconnect(i)` / `Connect(i)`, `SetReliable(false)` (drop 10% of requests and 10% of replies, delay up to 27 ms), and `SetLongDelays(true)`. `Call` returns `false` for a lost message after a timeout, never blocking forever.
 - [ ] `RPCCount()` lets tests check that Raft isn't flooding the network. Tests of the simulator itself cover drops, disconnects and the deep copy.
+
+**If you get stuck:** the deep copy is what keeps the simulator honest: without it, a peer that keeps a
+pointer to the arguments sees later changes, which no real network allows. For "never blocking
+forever", unit 7's section on `select` has the shape: wait on the handler's result and a timer at the
+same time. Lowercase fields in the types you copy come back as zero values (section 2 of the notes).
 
 #### Stage 4: Raft leader election
 
@@ -108,6 +142,11 @@ Folder: `17-distributed-systems/p5-mapreduce-raft/`, with packages `mr/`, `mrapp
   - exactly one leader is elected within 5 s on a reliable network, and terms stay stable without failures;
   - after the leader is disconnected, a new leader is elected; when the old leader rejoins, it steps down;
   - with no majority connected, no leader is elected; a leader appears again once a majority reconnects.
+
+**If you get stuck:** section 4 of the notes (Roles and terms, Leader election) and Figure 2's "Rules
+for Servers". Most election failures come from the timer: check when you reset it against the list in
+the notes. Check the term in every reply before you act on it, because a reply can arrive after you've
+moved on to a newer term.
 
 #### Stage 5: log replication
 
@@ -121,11 +160,20 @@ Folder: `17-distributed-systems/p5-mapreduce-raft/`, with packages `mr/`, `mrapp
   - 50 commands agreed on an unreliable network;
   - an RPC-count test (a few dozen RPCs per agreement, not thousands).
 
+**If you get stuck:** section 4 of the notes (Log replication, Commitment subtlety) and the
+`appendEntries` fragment there. Follow the "Receiver implementation" steps for `AppendEntries` in
+Figure 2 word for word, and truncate only on a real conflict. Let one applier goroutine be the only
+sender on `applyCh`, and make sure it doesn't hold the lock while it sends.
+
 #### Stage 6: persistence (and snapshots, optional)
 
 - [ ] A `Persister` (in-memory bytes that survive a simulated "crash": `Make` is called again with the same persister) stores `currentTerm`, `votedFor` and the log, encoded with `encoding/gob`, *before* replying to any RPC that changed them.
 - [ ] Tests: the whole cluster restarts and keeps its committed entries; a leader crashes after `Start` and before replicating; repeated random crashes with an unreliable network (the "Figure 8 unreliable" scenario) still agree.
 - [ ] **Optional:** `Snapshot(index, data)`, `InstallSnapshot` and a linearizable KV service on top of Raft, checked with your d2 checker or [porcupine](https://github.com/anishathalye/porcupine).
+
+**If you get stuck:** section 4 of the notes (Persistence). Find every place `currentTerm`, `votedFor`
+or the log changes, and check that each one saves state before the reply goes out; one missed call
+site is the usual bug, and the repeated-crash test is the one most likely to find it.
 
 **Done when (whole project):**
 - [ ] Every stage's tests pass with `go test -race -count=20 ./17-distributed-systems/p5-mapreduce-raft/...`. Note in `DESIGN.md` how long that takes.
@@ -133,3 +181,9 @@ Folder: `17-distributed-systems/p5-mapreduce-raft/`, with packages `mr/`, `mrapp
 - [ ] No `time.Sleep` in non-test code except inside the ticker loops, and no busy-waiting.
 
 **Explain** (top of `raft/raft.go`): Why must `currentTerm` and `votedFor` be persisted before replying to `RequestVote`? Describe the crash-and-restart that would break safety otherwise.
+
+**If you get stuck:** when a stage's tests fail only sometimes, log one line per event with the
+server's id, term and role, run the failing test alone (`-run` with its name, `-count=50`), and read
+one failing run's log backwards from the failure. The notes' "If you get stuck" table and the Students'
+Guide to Raft in the reading list cover most of the bugs you'll meet. Write down `DESIGN.md`'s locking
+rules early, and check each new goroutine against them as you add it.
