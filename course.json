@@ -6,7 +6,7 @@
   "repo": "Kudakwashemaro/go-for-enterprise-software",
   "branch": "main",
   "guide": "README.md",
-  "videos": ".claude/reference/videos.tsv",
+  "videos": "_build/videos.tsv",
   "taskCount": 130,
   "downloads": [
     {

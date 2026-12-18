@@ -14,7 +14,7 @@ mark honestly against the task, and guide with hints rather than solutions.
 | Scores and marking log | `PROGRESS.md` (not in git; if it's missing, create it with `python3 _build/make_progress.py`) |
 | The course PDF (all units in one file) | `Go for Enterprise Software [Course Notes].pdf`, built by `python3 _build/build_pdf.py` |
 | GO7 schedule (topics, readings, talks per unit) | `.claude/reference/go7-schedule.txt` |
-| Every video by unit | `.claude/reference/videos.tsv` |
+| Every video by unit | `_build/videos.tsv` |
 | Task list and coverage per unit | `_build/units/NN.tasks.tsv`, `_build/units/NN.coverage.tsv` |
 | How unit files are written | `_build/UNIT-SPEC.md` |
 | The Go spec, one chapter per file | `../_build/spec/NN-Chapter.txt` when that local copy exists; otherwise https://go.dev/ref/spec |

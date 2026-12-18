@@ -8,7 +8,7 @@ It is not part of the course document. `00-workflow/` is the worked example: cop
 | Source | Where | Use it for |
 |--------|-------|------------|
 | GO7 schedule (the structure we follow) | `.claude/reference/go7-schedule.txt` | each unit's lecture topics, readings, talks, lab/HW/project names |
-| Video catalogue | `.claude/reference/videos.tsv` (unit, key, title, who, length, url) | the Watch table; every URL already checked |
+| Video catalogue | `_build/videos.tsv` (unit, key, title, who, length, url) | the Watch table; every URL already checked |
 | Old drafts of drills | `_build/old-workbook/NN-topic/README.md` | reuse drills, predict questions, break-it tables |
 | Go spec chapters | `../_build/spec/NN-Chapter.txt` | spec section names for the header line |
 | Reference solutions | `../solutions/exN-*/` | read privately to write "Done when"; never copy into the notes |

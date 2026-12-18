@@ -80,7 +80,7 @@ with `_` (your break-it programs) and the `playground/` folder, so experiments t
 | 18 | `18-special-topics-capstone/` | Interpreters, unsafe, cgo, WebAssembly, runtime, microservice design | Lab 13, **Capstone**, **Final** |
 | | `playground/` | Scratch space, never marked | |
 
-Every video the units link to is also listed in `.claude/reference/videos.tsv` and in Appendix A of the
+Every video the units link to is also listed in the [video index](https://kudakwashem.is-a.dev/courses/go/videos) and in Appendix A of the
 course document.
 
 ## Order of work

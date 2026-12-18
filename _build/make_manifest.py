@@ -22,7 +22,7 @@ REPO = "Kudakwashemaro/go-for-enterprise-software"
 BRANCH = "main"
 UNIT_DIR = re.compile(r"^(\d\d)-[a-z0-9-]+$")
 UNIT_TITLE = re.compile(r"^# Unit \d+ · (.+)$")
-VIDEOS = ".claude/reference/videos.tsv"
+VIDEOS = "_build/videos.tsv"
 DOWNLOADS = (
     # (id, title, release asset name, local file it is built as, description)
     ("course", "Course notes", "go-for-enterprise-software.pdf", "Go for Enterprise Software [Course Notes].pdf",

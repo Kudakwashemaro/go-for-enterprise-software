@@ -169,7 +169,7 @@ def appendix(anchor, letter, markdown_text):
 
 def video_index():
     lines = ["# Video index", "", "| Unit | Video | Who | Length |", "|------|-------|-----|--------|"]
-    for row in read_tsv(ROOT / ".claude" / "reference" / "videos.tsv"):
+    for row in read_tsv(BUILD / "videos.tsv"):
         title = row["title"].replace("|", "\\|")
         lines.append(f"| {row['unit']} | [{title}]({row['url']}) | {row['speaker/channel']} | {row['length']} |")
     return appendix("app-videos", "A", "\n".join(lines))

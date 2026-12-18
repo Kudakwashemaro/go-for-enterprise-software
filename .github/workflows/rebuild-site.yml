@@ -15,7 +15,7 @@ on:
       - README.md
       - "[0-9][0-9]-*/NOTES.md"
       - "[0-9][0-9]-*/README.md"
-      - .claude/reference/videos.tsv
+      - _build/videos.tsv
   workflow_dispatch:
 
 permissions: {}
